@@ -66,3 +66,6 @@
 ## V5 fixes 2 (28.11)
 - Crash barrier (`render/Barrier.js`) along both sides of the city road, open at branch mouths; the crowd and the flares stand behind it. The car is held at the barrier line and a hit on the outer fence never slows (walls/cliffs still do).
 - Alleys: radius 62 -> 75 (wall hits per race ~17 -> ~5, saving 2.5 s -> ~2 s). Alley boxes added; main-road boxes no longer placed in the mouth of a branch (a car that takes the branch loses them).
+
+## V5-E (28.11)
+- הסוד עבר לפינה האחרונה (בניין בצד ימין, דק עתידני באלכסון), חוסך כ-1.9 שניות + משטח. סמטה B עברה לפינה C70. משטח 455 עבר ל-1740. פרוטוקול 4.

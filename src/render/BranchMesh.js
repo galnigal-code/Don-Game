@@ -139,7 +139,8 @@ export function buildBranchMeshes(track, group, roadMat) {
     const at = (sv, d) => { const p = track.sample(sv, tmp); return [p.px + p.rx * d, p.py, p.pz + p.rz * d]; };
     const sOf = (i) => { let best = 0, bd = 1e9; for (let sv = b.sa - 10; sv <= b.sb + 60; sv += 2) { const q = at(sv, 0); const e = (q[0] - S[i].px) ** 2 + (q[2] - S[i].pz) ** 2; if (e < bd) { bd = e; best = sv; } } return best; };
     const sIdx = S.map((_, i) => (i % 3 === 0 ? sOf(i) : null)); for (let i = 0; i < S.length; i++) if (sIdx[i] == null) sIdx[i] = sIdx[i - (i % 3)] ?? 0;
-    const inDoor = (i) => sIdx[i] >= B.s0 - 6, inBld = (i) => sIdx[i] >= B.s0 + 2 && sIdx[i] <= B.s1 + 1;
+    const lat = S.map((p, i) => { const q = track.sample(sIdx[i], {}); return (p.px - q.px) * q.rx + (p.pz - q.pz) * q.rz; });           // lateral position on the road
+    const side = Math.sign(B.dIn), inDoor = (i) => sIdx[i] >= B.s0 - 6, inBld = (i) => sIdx[i] >= B.s0 + 2 && sIdx[i] <= B.s1 + 1 && lat[i] * side >= B.dIn * side + 0.3;
     const first = 0, drv = S.findIndex((_, i) => inDoor(i)), tun0 = S.findIndex((_, i) => inBld(i)); let tun1 = S.length - 1; while (tun1 > 0 && !inBld(tun1)) tun1--;
     // the driveway from the road to the door (plain asphalt; tyre marks on the pavement are the tell)
     add(strip(S, -b.hw, b.hw, roadMat, { vScale: 0.1, y: 0.045, from: first, to: Math.max(first + 2, tun0) }));
@@ -169,9 +170,9 @@ export function buildBranchMeshes(track, group, roadMat) {
     wallAlong(B.dIn, B.height, 0, B.s0, d0, facM); wallAlong(B.dIn, B.height, 0, d1, B.s1, facM); wallAlong(B.dIn, B.height - B.doorH, B.doorH, d0, d1, facM);
     wallAlong(B.dOut, B.height, 0, B.s0, B.s1, facM);
     const shutter = new THREE.MeshLambertMaterial({ map: canvasTex(64, 64, (g) => { g.fillStyle = '#7d7682'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#5f5866'; for (let y = 0; y < 64; y += 6) g.fillRect(0, y, 64, 2); }), side: THREE.DoubleSide });
-    for (const sv of [B.door[1] + 14, B.door[1] + 36, B.door[1] + 58, B.door[1] + 80]) wallAlong(B.dIn + 0.15, B.doorH, 0, sv, sv + 9, shutter, [4.5, 4.5]);          // closed decoy doors
-    wallAlong(B.dIn + 0.15, 0.5, 0, d0, d1, shutter, [4.5, 4.5]);                                                                                                     // the real one is rolled up: only its bottom edge shows
-    wallAlong(B.dIn + 0.25, 0.07, B.doorH + 0.15, d0, d1, new THREE.MeshBasicMaterial({ color: 0x1f7f8c, side: THREE.DoubleSide }));                                                                                                  // the tell: a thin, dim teal line above it (subtle on purpose)
+    for (const sv of [B.door[0] - 11, B.door[1] + 5, B.door[1] + 21, B.door[1] + 37].filter((v) => v >= B.s0 && v + 9 <= B.s1)) wallAlong(B.dIn - side * 0.15, B.doorH, 0, sv, sv + 9, shutter, [4.5, 4.5]);          // closed decoy doors
+    wallAlong(B.dIn - side * 0.15, 0.5, 0, d0, d1, shutter, [4.5, 4.5]);                                                                                                     // the real one is rolled up: only its bottom edge shows
+    wallAlong(B.dIn - side * 0.25, 0.07, B.doorH + 0.15, d0, d1, new THREE.MeshBasicMaterial({ color: 0x1f7f8c, side: THREE.DoubleSide }));                                                                                                  // the tell: a thin, dim teal line above it (subtle on purpose)
     // end walls, with the exit opening in the far one
     const endWall = (sv, hole) => {
       const seg = (l0, l1, y0, y1) => { const P0 = at(sv, l0), P1 = at(sv, l1), g = new THREE.BufferGeometry();

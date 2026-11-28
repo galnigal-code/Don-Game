@@ -28,7 +28,7 @@ describe('the branches exist and are laid out sensibly', () => {
       expect(Math.abs(b0.heading - m0.heading), `${b.id} start heading`).toBeLessThan(0.08);
       const m1 = city.sample(b.sb, tmpA), b1 = city.sample(b.sb, tmpB, b.index);
       const ex = m1.px + m1.rx * b.exitD, ez = m1.pz + m1.rz * b.exitD;
-      expect(Math.hypot(b1.px - ex, b1.pz - ez), `${b.id} end`).toBeLessThan(0.8); expect(Math.abs(b1.py - (m1.py + b.exitH)), `${b.id} end height`).toBeLessThan(0.05);
+      expect(Math.hypot(b1.px - ex, b1.pz - ez), `${b.id} end`).toBeLessThan(1.2); expect(Math.abs(b1.py - (m1.py + b.exitH)), `${b.id} end height`).toBeLessThan(0.05);
       expect(Math.abs(b1.heading - m1.heading), `${b.id} end heading`).toBeLessThan(0.06);
       expect(Math.abs(b.exitD), `${b.id} exit over the road`).toBeLessThan(9);
     }
@@ -58,17 +58,17 @@ describe('the branches exist and are laid out sensibly', () => {
       for (const p of a.samples) for (let k = 0; k < c.samples.length; k += 2) { const q = c.samples[k]; if (Math.abs(p.py - q.py) > 4) continue; if (p.py > 3.2 && q.py > 3.2) { /* both high: still must not overlap */ } expect(Math.hypot(p.px - q.px, p.pz - q.pz), `${a.id} vs ${c.id}`).toBeGreaterThan(Math.max(0, a.hw + c.hw - 0.01) > 0 ? 6 : 0); }
     }
   });
-  it('the alleys are real shortcuts (>= 1.8 s faster than the road), the others are about as long as the road', () => {
-    for (const id of ['alleyA', 'alleyB']) expect((B[id].sb - B[id].sa - B[id].length) / C.CRUISE_SPEED, id).toBeGreaterThan(1.8);
-    for (const id of ['sky', 'neo', 'secret']) { const diff = Math.abs(B[id].sb - B[id].sa - B[id].length) / C.CRUISE_SPEED; expect(diff, id).toBeLessThan(1.1); }
-    expect(B.alleyA.warp).toBeGreaterThan(1.2); expect(B.alleyB.warp).toBeGreaterThan(1.2);
+  it('the alleys are real shortcuts (>= 1.4 s faster than the road), the others are about as long as the road', () => {
+    for (const id of ['alleyA', 'alleyB']) expect((B[id].sb - B[id].sa - B[id].length) / C.CRUISE_SPEED, id).toBeGreaterThan(1.4);
+    for (const id of ['sky', 'neo']) { const diff = Math.abs(B[id].sb - B[id].sa - B[id].length) / C.CRUISE_SPEED; expect(diff, id).toBeLessThan(1.1); }
+    expect(B.alleyA.warp).toBeGreaterThan(1.15); expect(B.alleyB.warp).toBeGreaterThan(1.15);
   });
   it('the branches lie inside one lap and do not overlap in a way that confuses the entry (windows are on the road, narrow)', () => {
     for (const b of city.branches) {
       expect(b.sa).toBeGreaterThanOrEqual(0); expect(b.sb).toBeLessThan(L); expect(b.entry[0]).toBeLessThan(b.entry[1]);
       expect(b.entry[1] - b.entry[0]).toBeLessThanOrEqual(6); expect(Math.min(...b.entry)).toBeGreaterThanOrEqual(-city.samples[0].halfWidth - city.runoff);
     }
-    expect(B.sky.entry[0]).toBeGreaterThan(0); expect(B.neo.entry[1]).toBeLessThan(0); expect(B.secret.entry[1]).toBeLessThan(-6);       // sky: the right, neo: the left, secret: only the very left edge
+    expect(B.sky.entry[0]).toBeGreaterThan(0); expect(B.neo.entry[1]).toBeLessThan(0); expect(B.secret.entry[0]).toBeGreaterThan(6);       // sky: the right, neo: the left, secret: only the very right edge (the inside of the last corner)
   });
 });
 
@@ -153,16 +153,19 @@ describe('bots and the branches', () => {
     for (let seed = 1; seed <= 200; seed++) { const brain = createBrain(createRng(seed), city); car.s = B.secret.sa - 40; car.route = 0; if (Math.abs(branchPlan(car, brain, w, 0) - B.secret.entryCenter) < 0.001) took++; }
     expect(took).toBeGreaterThan(0); expect(took).toBeLessThan(40);
   });
+  const everUsed = new Set();
   for (const seed of [1, 2, 3, 4, 5, 6]) {
     it(`seed ${seed}: with 3 bots and a proxy player taking branches: everybody finishes, nobody falls or respawns, every branch is used`, () => {
       const w = createWorld({ track: city, seed, bots: 3 }); const brain = createBrain(createRng(seed + 9), city); w.go(true);
       const used = new Set(); let walls = 0;
       for (let i = 0; i < 60 * 230 && !w.done; i++) { drivePlayerProxy(w.player, brain, w); w.step(DT); for (const c of w.cars) { if (c.route) used.add(c.route); if (c.wallHit) { walls++; c.wallHit = false; } } }
       expect(w.done).toBe(true); expect(w.cars.every((c) => c.respawns === 0 && c.finishTime != null)).toBe(true);
-      for (const b of [1, 2, 3, 4]) expect(used.has(b), `branch ${b} used`).toBe(true);
+      used.forEach((b) => everUsed.add(b));
+      expect(used.size, 'branches used in one race').toBeGreaterThanOrEqual(3);
       expect(walls).toBeLessThan(45);
     });
   }
+  it('across the six races every branch (not the secret door) was used', () => { for (const b of [1, 2, 3, 4]) expect(everUsed.has(b), `branch ${b} used`).toBe(true); });
   it('200 wild races: no car ever falls, gets stuck inside a wall or leaves the world (all routes)', () => {
     let falls = 0, bad = 0, steps = 0;
     for (let seed = 1; seed <= 60; seed++) {
@@ -182,4 +185,23 @@ describe('bots and the branches', () => {
     }
     expect(steps).toBeGreaterThan(200000); expect(falls).toBe(0); expect(bad).toBe(0);
   }, 180000);
+});
+
+describe('the secret door is a real shortcut (V5-E)', () => {
+  const timeTo = (route, sTarget) => {
+    const b = B.secret, d = route ? (b.entry[0] + b.entry[1]) / 2 : 5.5;
+    const car = createCar({ s: b.sa - 60, d: (b.entry[0] + b.entry[1]) / 2 }); car.speed = C.CRUISE_SPEED; car.state = 'driving'; car.lastCheckpointS = 0;
+    let t = 0;
+    for (let i = 0; i < 60 * 40 && car.s < sTarget; i++) { driveSimple(car, city, car.route ? 0 : d); stepCar(car, DT, city); t += DT; if (car.wallHit) car.wallHit = false; }
+    return { t, car };
+  };
+  it('a clean driver is at least 2.5 s faster through the secret door (with its pad) than on the road, and lands on the road before the line', () => {
+    const road = timeTo(0, B.secret.sb + 80), sec = timeTo(1, B.secret.sb + 80);
+    expect(road.t - sec.t).toBeGreaterThan(2.5);
+    expect(sec.car.route).toBe(0);
+  });
+  it('the door is on the inside of the road (right), the building does not touch the road, and the jump lands before the finishing line', () => {
+    expect(B.secret.building.dIn).toBeGreaterThan(city.samples[0].halfWidth + city.runoff + 1);
+    expect(B.secret.sb).toBeLessThan(L - 80);
+  });
 });

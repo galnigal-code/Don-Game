@@ -91,7 +91,7 @@ export function buildCityEnvironment(track, scene) {
   // every branch is a road too (buildings keep clear of it), and the secret door's own building replaces the ones near it
   const keepClear = [];
   for (const b of track.branches) for (let i = 0; i < b.samples.length; i += 3) keepClear.push([b.samples[i], b.hw + 9]);
-  for (const b of track.branches) if (b.building) for (let sv = b.building.s0 - 20; sv <= b.building.s1 + 20; sv += 8) for (let d = b.building.dIn + 6; d >= b.building.dOut - 8; d -= 8) { const p = track.sample(sv); keepClear.push([{ px: p.px + p.rx * d, pz: p.pz + p.rz * d }, 12]); }
+  for (const b of track.branches) if (b.building) for (let sv = b.building.s0 - 20; sv <= b.building.s1 + 20; sv += 8) for (let d = Math.min(b.building.dIn, b.building.dOut) - 6; d <= Math.max(b.building.dIn, b.building.dOut) + 8; d += 8) { const p = track.sample(sv); keepClear.push([{ px: p.px + p.rx * d, pz: p.pz + p.rz * d }, 12]); }
   const nearest = (x, z) => { let best = road[0], bd = Infinity; for (const p of road) { const d = (p.px - x) ** 2 + (p.pz - z) ** 2; if (d < bd) { bd = d; best = p; } } return { p: best, d: Math.sqrt(bd) }; };
   const [fRes, fBrick, fGlass] = [geo(), geo(), geo()], F = [fRes, fBrick, fGlass], shopG = geo(), roofG = geo(), propG = geo(), tankG = geo();
   const tints = [[1, 0.96, 0.92], [0.95, 0.88, 0.9], [1, 0.9, 0.8], [0.9, 0.92, 1], [1, 1, 1]];
