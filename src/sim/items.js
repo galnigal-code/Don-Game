@@ -95,8 +95,9 @@ export function stepBoxes(world, dt) {
       if (car.state !== 'driving' || car.h > I.BOX_MAX_H) continue;
       const p0 = prev.get(car), swept = Math.abs(car.s - p0) < 25 ? p0 : car.s;           // a jump of 25 m or more is a respawn, not driving
       if (b.s < Math.min(car.s, swept) - I.BOX_REACH_S || b.s > Math.max(car.s, swept) + I.BOX_REACH_S || Math.abs(b.d - car.d) >= I.BOX_REACH_D) continue;
+      if (car.item || car.rouletteT > 0) continue;              // a car that already holds an item drives through: the box stays for the others
       b.t = I.BOX_RESPAWN;
-      if (!car.item && car.rouletteT <= 0) {
+      {
         car.item = drawItem(car.rank, world.rng);
         car.rouletteT = I.ROULETTE_TIME;
         world.stats.pickups++;

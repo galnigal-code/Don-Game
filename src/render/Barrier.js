@@ -7,11 +7,16 @@ import * as THREE from 'three';
 export const BARRIER_GAP = 1.0;          // the wall starts this far outside the kerb (= the car's half width, rounded up)
 export const BARRIER_H = 0.95, BARRIER_T = 0.35;
 
-export function buildBarrier(track) {
-  const hw = track.samples[0].halfWidth, a = hw + track.runoff + BARRIER_GAP, b = a + BARRIER_T;
+/** True where a branch leaves or joins the road low down (alley mouths, ramps, the secret door): no barrier, no crowd, no flares there. */
+export function mouthPredicate(track, radius = 9.5) {
   const near = [];                                          // low parts of the branches: the barrier must not cross them
   for (const br of track.branches || []) for (let i = 0; i < br.samples.length; i += 2) if (br.samples[i].py < 5) near.push(br.samples[i]);
-  const open = (x, z) => near.some((q) => (q.px - x) ** 2 + (q.pz - z) ** 2 < 9.5 * 9.5);
+  return (x, z) => near.some((q) => (q.px - x) ** 2 + (q.pz - z) ** 2 < radius * radius);
+}
+
+export function buildBarrier(track) {
+  const hw = track.samples[0].halfWidth, a = hw + track.runoff + BARRIER_GAP, b = a + BARRIER_T;
+  const open = mouthPredicate(track);
   const pos = [], idx = [], N = track.samples.length - 1, STEP = 2;
   let vtx = 0;
   const quad = (p0, p1, p2, p3) => { for (const p of [p0, p1, p2, p3]) pos.push(...p); idx.push(vtx, vtx + 1, vtx + 2, vtx + 1, vtx + 3, vtx + 2); vtx += 4; };

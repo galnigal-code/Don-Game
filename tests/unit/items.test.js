@@ -50,13 +50,13 @@ describe('boxes', () => {
     tick(w, 3.2);
     expect(w.boxes[0].t).toBe(0);
   });
-  it('do not replace a held item but still vanish', () => {
+  it('do not replace a held item, and stay for the others (the car drives through)', () => {
     const w = world([[100, 0]]);
     w.player.item = 'mine';
     w.boxes = [{ id: 0, s: 100, d: 0, t: 0 }];
     tick(w, DT * 2);
     expect(w.player.item).toBe('mine');
-    expect(w.boxes[0].t).toBeGreaterThan(0);
+    expect(w.boxes[0].t).toBe(0);
   });
   it('are not collected from the side or while high in the air', () => {
     const w = world([[100, 4]]);

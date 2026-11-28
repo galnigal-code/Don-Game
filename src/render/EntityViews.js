@@ -34,6 +34,8 @@ function makeMine() {
     const sp = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.4, 6), MAT.dark);
     const a = i / 6 * Math.PI * 2; sp.position.set(Math.cos(a) * 0.7, 0.45, Math.sin(a) * 0.7); g.add(sp);
   }
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.6, 6), new THREE.MeshBasicMaterial({ color: 0xffffff })); pole.position.y = 0.9; g.add(pole);      // a white pole with a flashing lamp: readable from far away
+  const flag = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.6, 4), new THREE.MeshBasicMaterial({ color: 0xff2020 })); flag.position.y = 1.9; g.add(flag);
   return g;
 }
 function makeRock() {

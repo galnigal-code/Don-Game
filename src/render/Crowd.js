@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createRng } from '../sim/rng.js';
-import { BARRIER_GAP, BARRIER_T } from './Barrier.js';
+import { BARRIER_GAP, BARRIER_T, mouthPredicate } from './Barrier.js';
 
 // The crowd of an illegal street race: people on the pavements (dancing, waving, some with chequered flags), red flares along the kerb.
 // A few instanced meshes; only the people near the camera are animated; the number shown follows the quality level.
@@ -47,12 +47,14 @@ export function createCrowd(track) {
     arms.setColorAt(i * 2, col.setHex(HOODIES[i % HOODIES.length])); arms.setColorAt(i * 2 + 1, col.setHex(HOODIES[i % HOODIES.length]));
     if (p.flag) { p.fi = fi; cloth.setColorAt(fi, col.setHex(FLAGS[fi % FLAGS.length])); fi++; }
   });
-  // red road flares along the kerb (static)
-  const flares = mk(new THREE.SphereGeometry(0.22, 6, 5), new THREE.MeshBasicMaterial({ color: 0xff3b2f }), 120);
-  { let nf = 0; const rr = createRng(5), hw = track.samples[0].halfWidth + track.runoff + BARRIER_GAP + BARRIER_T + 0.4;
-    for (let i = 0; i < track.samples.length - 1 && nf < 120; i += 15) for (const side of [-1, 1]) { if (nf >= 120 || rr() < 0.5) continue; const sm = track.samples[i];
-      mtx.makeTranslation(sm.px + sm.rx * side * hw, sm.py + 0.35, sm.pz + sm.rz * side * hw); flares.setMatrixAt(nf++, mtx); }
-    flares.count = nf; flares.instanceMatrix.needsUpdate = true; }
+  // red flares held up behind the barrier: a thin stick with a glowing tip, never at a branch mouth (a red dot there looks like an obstacle)
+  const stick = mk(new THREE.CylinderGeometry(0.035, 0.035, 0.9, 5).translate(0, 0.45, 0), new THREE.MeshBasicMaterial({ color: 0x5a1010 }), 90);
+  const tip = mk(new THREE.ConeGeometry(0.16, 0.5, 6).translate(0, 0.25, 0), new THREE.MeshBasicMaterial({ color: 0xff5a2a }), 90);
+  { let nf = 0; const rr = createRng(5), lat = track.samples[0].halfWidth + track.runoff + BARRIER_GAP + BARRIER_T + 1.2, mouth = mouthPredicate(track, 14);
+    for (let i = 0; i < track.samples.length - 1 && nf < 90; i += 17) for (const side of [-1, 1]) { if (nf >= 90 || rr() < 0.5) continue; const sm = track.samples[i];
+      const x = sm.px + sm.rx * side * lat, z = sm.pz + sm.rz * side * lat; if (mouth(x, z)) continue;
+      mtx.makeTranslation(x, sm.py + 1.15, z); stick.setMatrixAt(nf, mtx); mtx.makeTranslation(x, sm.py + 2.05, z); tip.setMatrixAt(nf, mtx); nf++; }
+    stick.count = tip.count = nf; stick.instanceMatrix.needsUpdate = tip.instanceMatrix.needsUpdate = true; }
 
   let shown = N, lastFrame = -1;
   const setPose = (p, i, t) => {

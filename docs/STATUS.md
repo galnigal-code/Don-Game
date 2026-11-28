@@ -69,3 +69,7 @@
 
 ## V5-E (28.11)
 - הסוד עבר לפינה האחרונה (בניין בצד ימין, דק עתידני באלכסון), חוסך כ-1.9 שניות + משטח. סמטה B עברה לפינה C70. משטח 455 עבר ל-1740. פרוטוקול 4.
+
+## V5 fixes 3 (28.11)
+- Boxes: a car that already holds an item no longer eats a box (it stayed "wasted": ~12 of 42 boxes per race); reach 2.0 x 2.3 m (the cube is 1.5 m + car half width).
+- Flares: thin flame sticks behind the barrier, never at branch mouths (red spheres looked like obstacles). Mines get a white pole with a red flag so they read as danger from far away.

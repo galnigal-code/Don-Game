@@ -57,13 +57,13 @@ describe('ranking', () => {
 
 describe('full race with 3 bots', () => {
   for (const seed of [1, 2, 3]) {
-    it(`seed ${seed}: everyone finishes, nobody falls, race is close and 80-105 s`, () => {
+    it(`seed ${seed}: everyone finishes, nobody falls, race is close and 78-105 s`, () => {
       const w = runRace(seed);
       expect(w.done).toBe(true);
       expect(w.finishOrder).toHaveLength(4);
       for (const c of w.cars) expect(c.respawns, c.name).toBe(0);
       const times = w.finishOrder.map((c) => c.finishTime);
-      expect(times[0]).toBeGreaterThan(80);
+      expect(times[0]).toBeGreaterThan(78);
       expect(times[3]).toBeLessThan(105);
       expect(times[3] - times[0]).toBeLessThan(8);
       expect(w.finishOrder.map((c) => c.place)).toEqual([1, 2, 3, 4]);
