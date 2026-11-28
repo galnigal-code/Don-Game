@@ -11,6 +11,16 @@ function inRampZone(track, s, clear) {
   return false;
 }
 
+/** A box in the mouth of a branch is lost to the car that takes the branch (it changes route): keep the entry windows clear. */
+function nearBranchEntry(track, s, d) {
+  const L = track.lapLength || 0;
+  for (const b of track.branches || []) {
+    const u = L ? ((s % L) + L) % L : s;
+    if (u >= b.sa - 12 && u <= b.sa + 40 && d >= b.entry[0] - 2 && d <= b.entry[1] + 2) return true;
+  }
+  return false;
+}
+
 export function generateBoxes(track, rng, { obstacles = track.obstacles || [] } = {}) {
   const B = CONFIG.boxes;
   const boxes = [];
@@ -33,6 +43,7 @@ export function generateBoxes(track, rng, { obstacles = track.obstacles || [] } 
         const lim = sm.halfWidth - B.WALL_MARGIN;
         const bd = uniform(-lim, lim);
         if (inRampZone(track, bs, B.RAMP_CLEAR) || track.inGap(bs)) continue;
+        if (nearBranchEntry(track, bs, bd)) continue;
         if (sm.edgeLeft === 'cliff' && bd < -(sm.halfWidth - B.CLIFF_MARGIN)) continue;
         if (sm.edgeRight === 'cliff' && bd > sm.halfWidth - B.CLIFF_MARGIN) continue;
         if (obstacles.some((o) => Math.hypot(o.s - bs, o.d - bd) < B.OBSTACLE_CLEAR)) continue;

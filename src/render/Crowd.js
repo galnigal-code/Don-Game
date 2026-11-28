@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createRng } from '../sim/rng.js';
+import { BARRIER_GAP, BARRIER_T } from './Barrier.js';
 
 // The crowd of an illegal street race: people on the pavements (dancing, waving, some with chequered flags), red flares along the kerb.
 // A few instanced meshes; only the people near the camera are animated; the number shown follows the quality level.
@@ -10,7 +11,7 @@ const FLAGS = [0xffffff, 0xff3b3b, 0xffd23f, 0x3ad1ff];
 
 /** Where people may stand: on the pavements of the main road, thick near the start line, never near a branch (alley mouths, door, ramps). */
 export function crowdPlaces(track, rng = createRng(21)) {
-  const hw = track.samples[0].halfWidth, R = track.runoff, lat0 = hw + R + 0.8, lat1 = hw + R + 4.2;
+  const hw = track.samples[0].halfWidth, R = track.runoff, lat0 = hw + R + BARRIER_GAP + BARRIER_T + 0.7, lat1 = lat0 + 3.4;      // behind the crash barrier
   const avoid = [];
   for (const b of track.branches || []) for (let i = 0; i < b.samples.length; i += 2) { const p = b.samples[i]; if (p.py < 3) avoid.push(p); }
   for (const b of track.branches || []) if (b.building) for (let sv = b.building.s0 - 14; sv <= b.building.s1 + 14; sv += 6) { const q = track.sample(sv); avoid.push({ px: q.px + q.rx * b.building.dIn, pz: q.pz + q.rz * b.building.dIn }); }
@@ -48,7 +49,7 @@ export function createCrowd(track) {
   });
   // red road flares along the kerb (static)
   const flares = mk(new THREE.SphereGeometry(0.22, 6, 5), new THREE.MeshBasicMaterial({ color: 0xff3b2f }), 120);
-  { let nf = 0; const rr = createRng(5), hw = track.samples[0].halfWidth + track.runoff + 0.4;
+  { let nf = 0; const rr = createRng(5), hw = track.samples[0].halfWidth + track.runoff + BARRIER_GAP + BARRIER_T + 0.4;
     for (let i = 0; i < track.samples.length - 1 && nf < 120; i += 15) for (const side of [-1, 1]) { if (nf >= 120 || rr() < 0.5) continue; const sm = track.samples[i];
       mtx.makeTranslation(sm.px + sm.rx * side * hw, sm.py + 0.35, sm.pz + sm.rz * side * hw); flares.setMatrixAt(nf++, mtx); }
     flares.count = nf; flares.instanceMatrix.needsUpdate = true; }

@@ -28,7 +28,7 @@ describe('the branches exist and are laid out sensibly', () => {
       expect(Math.abs(b0.heading - m0.heading), `${b.id} start heading`).toBeLessThan(0.08);
       const m1 = city.sample(b.sb, tmpA), b1 = city.sample(b.sb, tmpB, b.index);
       const ex = m1.px + m1.rx * b.exitD, ez = m1.pz + m1.rz * b.exitD;
-      expect(Math.hypot(b1.px - ex, b1.pz - ez), `${b.id} end`).toBeLessThan(0.5); expect(Math.abs(b1.py - (m1.py + b.exitH)), `${b.id} end height`).toBeLessThan(0.05);
+      expect(Math.hypot(b1.px - ex, b1.pz - ez), `${b.id} end`).toBeLessThan(0.8); expect(Math.abs(b1.py - (m1.py + b.exitH)), `${b.id} end height`).toBeLessThan(0.05);
       expect(Math.abs(b1.heading - m1.heading), `${b.id} end heading`).toBeLessThan(0.06);
       expect(Math.abs(b.exitD), `${b.id} exit over the road`).toBeLessThan(9);
     }

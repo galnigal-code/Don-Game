@@ -34,7 +34,7 @@ function cornerCut(m, sa, sb, dIn, R) {
   const c1 = [A.x + R * right(A.th)[0], A.z + R * right(A.th)[1]], c2 = [B.x + R * right(B.th)[0], B.z + R * right(B.th)[1]];
   const phi = Math.atan2(c2[1] - c1[1], c2[0] - c1[0]), len = Math.hypot(c2[0] - c1[0], c2[1] - c1[1]);
   const d1 = mod(phi - A.th), d2 = mod(B.th - phi), pts = [];
-  const arc = (c, t0, dt) => { const n = Math.max(2, Math.ceil((R * dt) / 7)); for (let i = 0; i <= n; i++) { const t = t0 + (dt * i) / n, r = right(t); pts.push({ x: c[0] - R * r[0], y: 0, z: c[1] - R * r[1] }); } };
+  const arc = (c, t0, dt) => { const n = Math.max(2, Math.ceil((R * dt) / 3.5)); for (let i = 0; i <= n; i++) { const t = t0 + (dt * i) / n, r = right(t); pts.push({ x: c[0] - R * r[0], y: 0, z: c[1] - R * r[1] }); } };
   arc(c1, A.th, d1);
   const nS = Math.max(1, Math.ceil(len / 8)); for (let i = 1; i < nS; i++) { const t = phi, r = right(t), f = i / nS; pts.push({ x: c1[0] + (c2[0] - c1[0]) * f - R * r[0], y: 0, z: c1[1] + (c2[1] - c1[1]) * f - R * r[1] }); }
   arc(c2, phi, d2);
@@ -43,6 +43,7 @@ function cornerCut(m, sa, sb, dIn, R) {
 }
 const alley = (id, sa, sb, dIn, R) => ({
   id, kind: 'alley', hw: 5.5, sa, sb, end: 'merge', entry: [dIn - 2.4, dIn + 2.4], exact: true,
+  boxes: [{ u: 0.55, d: -2 }, { u: 0.55, d: 2 }],      // the straight in the middle: a shortcut is not a loss of boxes
   pads: [{ u: 0.24, d: 0 }],                  // just after the first bend: the long straight that follows lets the boost wear off before the second bend
   path: (m) => cornerCut(m, sa, sb, dIn, R),
 });
@@ -62,8 +63,8 @@ function lane(m, sa, sb, d0, legs, rises, step = 10) {
 }
 
 export const BRANCHES = [
-  alley('alleyA', 530, 850, 6.2, 62),         // cuts the corner after the right-hand side
-  alley('alleyB', 1510, 1830, 6.2, 62),        // cuts the top-left corner
+  alley('alleyA', 530, 850, 6.2, 75),         // cuts the corner after the right-hand side
+  alley('alleyB', 1510, 1830, 6.2, 75),        // cuts the top-left corner
   { // long elevated track on the inside of the loop: leaves the road to the right, climbs OFF the road, comes back down
     id: 'sky', kind: 'elevated', hw: 5.5, sa: 110, sb: 400, end: 'merge', entry: [3, 9], exact: true,
     boxes: [{ u: 0.42, d: -2.5 }, { u: 0.42, d: 2.5 }, { u: 0.5, d: 0 }, { u: 0.58, d: -2.5 }, { u: 0.58, d: 2.5 }],

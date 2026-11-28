@@ -11,7 +11,7 @@ describe('crowd placement', () => {
     for (const p of places.slice(0, 200)) {
       let best = 1e9;
       for (const sm of track.samples) best = Math.min(best, Math.hypot(sm.px - p.x, sm.pz - p.z));
-      expect(best).toBeGreaterThan(track.samples[0].halfWidth + 0.5);
+      expect(best).toBeGreaterThan(track.samples[0].halfWidth + track.runoff + 1.0 + 0.35);   // behind the crash barrier
     }
   });
   it('is deterministic', () => { expect(crowdPlaces(track).length).toBe(places.length); });

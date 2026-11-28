@@ -173,7 +173,7 @@ export function stepCar(car, dt, track) {
       car.d = side * limit;
       if (car.yaw * side > 0) car.yaw = -car.yaw * 0.4;
       if (car.vd * side > 0) car.vd = -car.vd * CONFIG.bump.WALL_BOUNCE;
-      if (car.wallCooldown <= 0) { car.speed *= 0.85; car.wallCooldown = CONFIG.track.WALL_PUSH_COOLDOWN; car.wallHit = true; }
+      if (car.wallCooldown <= 0) { if (edge === 'wall' || edge === 'cliff') car.speed *= 0.85; car.wallCooldown = CONFIG.track.WALL_PUSH_COOLDOWN; car.wallHit = true; }      // the outer fence of the shoulder never slows (user rule: nothing off the road slows the car)
     }
   }
 

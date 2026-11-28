@@ -1,3 +1,4 @@
+import { buildBarrier } from './Barrier.js';
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { applySurface } from './textures.js';
@@ -111,6 +112,7 @@ function buildCityRoad(track) {
   const mats = { road, mark: markings, kl: kerb, kr: kerb, wl: walk, wr: walk };
   for (const k in rows) { const m = rows[k].mesh(mats[k]); if (m) group.add(m); }
   buildBranchMeshes(track, group, road);
+  group.add(buildBarrier(track));
   const pads = buildPadMesh(track); if (pads) group.add(pads);
 
   // start / finish gate (a loop has one line: the start and the finish are the same place)

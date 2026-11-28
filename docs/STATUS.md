@@ -62,3 +62,7 @@
 ## V5-D fix (28.11)
 - Boxes: swept pickup test (a car that moves far in one step, e.g. low fps / boost, no longer skips a box). Test `boxHeight.test.js`.
 - Elevated tracks: rails start at the foot of the climb, 1.3 m high, 55 % glass + glowing top bar.
+
+## V5 fixes 2 (28.11)
+- Crash barrier (`render/Barrier.js`) along both sides of the city road, open at branch mouths; the crowd and the flares stand behind it. The car is held at the barrier line and a hit on the outer fence never slows (walls/cliffs still do).
+- Alleys: radius 62 -> 75 (wall hits per race ~17 -> ~5, saving 2.5 s -> ~2 s). Alley boxes added; main-road boxes no longer placed in the mouth of a branch (a car that takes the branch loses them).
