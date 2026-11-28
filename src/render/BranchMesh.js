@@ -72,7 +72,7 @@ export function buildBranchMeshes(track, group, roadMat) {
     for (let y = 0; y < 128; y += 64) { g.beginPath(); g.moveTo(20, y + 50); g.lineTo(64, y + 20); g.lineTo(108, y + 50); g.stroke(); } });
   const deckNeo = new THREE.MeshBasicMaterial({ map: neoTex, side: THREE.DoubleSide });
   const glow = new THREE.MeshBasicMaterial({ color: 0x38e8ff, side: THREE.DoubleSide });
-  const glass = new THREE.MeshBasicMaterial({ color: 0x38e8ff, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false });
+  const glass = new THREE.MeshBasicMaterial({ color: 0x38e8ff, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false });
   const under = new THREE.MeshBasicMaterial({ color: 0x1aa6ff, transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false });
   const rampTex = canvasTex(64, 64, (g) => { g.fillStyle = '#f2c200'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#1b1b1b'; for (let i = -64; i < 128; i += 32) { g.beginPath(); g.moveTo(i, 64); g.lineTo(i + 16, 64); g.lineTo(i + 48, 0); g.lineTo(i + 32, 0); g.closePath(); g.fill(); } });
   const chevron = new THREE.MeshBasicMaterial({ map: rampTex, side: THREE.DoubleSide });
@@ -97,9 +97,10 @@ export function buildBranchMeshes(track, group, roadMat) {
     const S = b.samples, hw = b.hw;
     add(strip(S, -hw, hw, deckNeo, { vScale: 0.08, y: 0.06, from, to }));
     add(strip(S, hw, hw + 0.7, glow, { y: 0.08, from, to })); add(strip(S, -hw - 0.7, -hw, glow, { y: 0.08, from, to }));
-    const hi = []; for (let i = from; i < to; i++) if (S[i].py > 0.5) hi.push(i);
+    const hi = []; for (let i = from; i < to; i++) if (S[i].py > 0.12) hi.push(i);
     if (hi.length > 2) {
-      add(wall(S, hw + 0.6, 0.9, glass, { from: hi[0], to: hi[hi.length - 1] + 1 })); add(wall(S, -hw - 0.6, 0.9, glass, { from: hi[0], to: hi[hi.length - 1] + 1 }));
+      const r0 = hi[0], r1 = hi[hi.length - 1] + 1;              // guard rails along the whole climb and the deck: a solid-looking glass wall with a glowing top bar
+      for (const sd of [hw + 0.6, -hw - 0.6]) { add(wall(S, sd, 1.3, glass, { from: r0, to: r1 })); add(wall(S, sd, 0.16, glow, { y0: 1.3, from: r0, to: r1 })); }
       add(strip(S, -hw + 1, hw - 1, under, { y: -0.7, from: hi[0], to: hi[hi.length - 1] + 1 }));
     }
     if (pylons) for (let i = from; i < to; i += 14) {

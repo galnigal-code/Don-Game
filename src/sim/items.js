@@ -86,12 +86,15 @@ export function stepGun(car, world, dt) {
 /** Item boxes: collect when driving through; the box respawns after a few seconds. (Layout: boxLayout.js) */
 export function stepBoxes(world, dt) {
   const I = CONFIG.items;
+  // swept test: a car that moved far in one step (low frame rate, turbo, boost pad) must not skip over a box, so the window covers the distance since the last step
+  const prev = new Map(); for (const car of world.cars) { prev.set(car, car.boxPrevS ?? car.s); car.boxPrevS = car.s; }
   for (const b of world.boxes) {
     if (b.t > 0) { b.t = Math.max(0, b.t - dt); continue; }
     for (const car of world.cars) {
       if (car.owner === 'remote' || (car.route || 0) !== (b.route || 0)) continue;           // online: the box vanishes when the room confirms that car took it; a box belongs to one route
       if (car.state !== 'driving' || car.h > I.BOX_MAX_H) continue;
-      if (Math.abs(b.s - car.s) >= I.BOX_REACH_S || Math.abs(b.d - car.d) >= I.BOX_REACH_D) continue;
+      const p0 = prev.get(car), swept = Math.abs(car.s - p0) < 25 ? p0 : car.s;           // a jump of 25 m or more is a respawn, not driving
+      if (b.s < Math.min(car.s, swept) - I.BOX_REACH_S || b.s > Math.max(car.s, swept) + I.BOX_REACH_S || Math.abs(b.d - car.d) >= I.BOX_REACH_D) continue;
       b.t = I.BOX_RESPAWN;
       if (!car.item && car.rouletteT <= 0) {
         car.item = drawItem(car.rank, world.rng);

@@ -58,3 +58,7 @@
 - `src/render/Crowd.js`: קהל מדרכות (instanced, ~עשרות-מאות אנשים, צפוף ליד הזינוק), מנופפים, דגלי משבצות, להבות אדומות לאורך השוליים. מתדלל לפי רמת האיכות (`decor`). מונפש רק בטווח 110 מ' מהמצלמה.
 - קו הרמז של דלת הסוד עומעם (טורקיז כהה ודק).
 - בדיקות: `tests/unit/crowd.test.js`; תקציב ציורים city: q2 ≤100, q3 ≤130 (בפועל 64/85).
+
+## V5-D fix (28.11)
+- Boxes: swept pickup test (a car that moves far in one step, e.g. low fps / boost, no longer skips a box). Test `boxHeight.test.js`.
+- Elevated tracks: rails start at the foot of the climb, 1.3 m high, 55 % glass + glowing top bar.
