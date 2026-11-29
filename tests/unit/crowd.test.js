@@ -7,7 +7,7 @@ describe('crowd placement', () => {
   const places = crowdPlaces(track);
   it('has a sensible number of people, none on the road', () => {
     expect(places.length).toBeGreaterThan(150);
-    expect(places.length).toBeLessThan(900);
+    expect(places.length).toBeLessThan(2500);
     for (const p of places.slice(0, 200)) {
       let best = 1e9;
       for (const sm of track.samples) best = Math.min(best, Math.hypot(sm.px - p.x, sm.pz - p.z));

@@ -18,10 +18,10 @@ function nameLabel(name, color) {
 }
 
 // side-profile shapes are drawn in (x = along the car, +x = nose; y = height) and extruded across the width
-export function profileGeometry(points, width, bevel = 0.06) {
+export function profileGeometry(points, width, bevel = 0.06, smooth = false) {
   const shape = new THREE.Shape();
   points.forEach(([x, y], i) => (i ? shape.lineTo(x, y) : shape.moveTo(x, y)));
-  const g = new THREE.ExtrudeGeometry(shape, { depth: width - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 1, curveSegments: 1 });
+  const g = new THREE.ExtrudeGeometry(shape, { depth: width - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: smooth ? 3 : 1, curveSegments: 1 });
   g.translate(0, 0, -(width - bevel * 2) / 2);
   g.rotateY(Math.PI / 2);      // +x (nose) -> -z (forward), extrusion axis -> x (width)
   return g;
@@ -75,7 +75,7 @@ export function createCarModel(color, name = null) {
   const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 
   // lower body: low wedge with a sloping nose and a raised tail
-  paint.push(bake(profileGeometry([[-2.15, 0.3], [-2.15, 0.82], [-1.5, 0.9], [-0.2, 0.84], [1.2, 0.74], [1.95, 0.5], [2.2, 0.38], [2.15, 0.3]], 1.9)));
+  paint.push(bake(profileGeometry([[-2.15, 0.3], [-2.15, 0.82], [-1.5, 0.9], [-0.2, 0.84], [1.2, 0.74], [1.95, 0.5], [2.2, 0.38], [2.15, 0.3]], 1.9, 0.16, true)));
   // cabin: glass greenhouse with a body-coloured roof
   parts.push(bake(profileGeometry([[-1.15, 0.82], [-0.75, 1.3], [0.35, 1.32], [1.0, 0.84]], 1.46, 0.05), { color: GLASS }));
   paint.push(bake(profileGeometry([[-0.78, 1.3], [-0.7, 1.36], [0.3, 1.38], [0.36, 1.31]], 1.4, 0.03)));
@@ -105,9 +105,10 @@ export function createCarModel(color, name = null) {
   for (const x of [-0.45, 0.45]) parts.push(bake(new THREE.CylinderGeometry(0.1, 0.12, 0.3, 8), { color: RIM, x, y: 0.42, z: 2.2, rx: Math.PI / 2 }));
   // lights (unlit, always bright)
   for (const x of [-0.62, 0.62]) lamps.push(bake(box(0.42, 0.13, 0.1), { color: 0xfff2c0, x, y: 0.62, z: -2.18 }));
-  lamps.push(bake(box(1.5, 0.1, 0.08), { color: 0xff3030, y: 0.74, z: 2.17 }));
+  lamps.push(bake(box(1.62, 0.09, 0.08), { color: 0xff2a1e, y: 0.76, z: 2.17 }));                                  // one glowing bar across the tail
+  for (const x of [-0.78, 0.78]) lamps.push(bake(box(0.3, 0.16, 0.09), { color: 0xff5040, x, y: 0.74, z: 2.17 }));
 
-  const paintMat = new THREE.MeshPhysicalMaterial({ color, metalness: 0.25, roughness: 0.32, clearcoat: 0, clearcoatRoughness: 0.08 });
+  const paintMat = new THREE.MeshPhysicalMaterial({ color, metalness: 0.4, roughness: 0.26, clearcoat: 0, clearcoatRoughness: 0.06 });
   const paintMesh = new THREE.Mesh(merged(paint), paintMat);
   body.add(paintMesh, new THREE.Mesh(merged(parts), PARTS_MAT), new THREE.Mesh(merged(lamps), LAMP_MAT));
 
@@ -154,7 +155,7 @@ export function createCarModel(color, name = null) {
   if (label) root.add(label);
   void IDENT;
   /** High tier: glossy clear-coat on the paint (costs a bit more GPU). */
-  const setGloss = (on) => { const v = on ? 0.9 : 0; if (paintMat.clearcoat !== v) { paintMat.clearcoat = v; paintMat.needsUpdate = true; } };
-  const setEnv = (map) => { for (const m of [paintMat, PARTS_MAT]) { if (m.envMap !== map) { m.envMap = map; m.envMapIntensity = 0.5; m.needsUpdate = true; } } };
+  const setGloss = (on) => { const v = on ? 0.55 : 0; if (paintMat.clearcoat !== v) { paintMat.clearcoat = v; paintMat.needsUpdate = true; } };
+  const setEnv = (map) => { for (const m of [paintMat, PARTS_MAT]) { if (m.envMap !== map) { m.envMap = map; m.envMapIntensity = m === paintMat ? 0.4 : 0.5; m.needsUpdate = true; } } };
   return { root, body, wheels, frontPivots, label, shield, flames, blob: blobHolder, setGloss, setEnv };
 }

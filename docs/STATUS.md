@@ -86,3 +86,7 @@
 - `render/StreetProps.js`: trees, street lamps with glowing heads, feather flags, shop awnings, café umbrellas and balconies. 3 merged meshes per chunk; 6 chunks along the lap, only those within 420 m of the camera are drawn.
 - `CityEnvironment`: continuous street fronts (terraced buildings with shops, some glass towers) along both sides of the main road at 22.5 m; the old grid buildings stay behind them.
 - Perf budgets: q2 160k triangles, q3 200k (was 160k). Crowd figures got lighter. Quality "good" shows 80% of the decor.
+
+## V6-D (29.11): crowd and car
+- Crowd = a POOL of 340 people re-used near the camera (within 230 m): denser everywhere (two rows near the start), legs added, varied heights, lighter figures; the triangle count no longer depends on how many people stand along the lap.
+- Car: rounder body panels, metallic paint, brighter tail light bar; clear-coat gloss stays on quality 3 only.
