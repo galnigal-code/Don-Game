@@ -3,6 +3,8 @@ import { createRng } from '../sim/rng.js';
 import { applySurface } from './textures.js';
 import { createCrowd } from './Crowd.js';
 import { createCitySky, CITY_SUN_DIR } from './CitySky.js';
+import { buildStreetProps, FRONT_LAT } from './StreetProps.js';
+import { mouthPredicate } from './Barrier.js';
 
 // The city at sunset: facades with real window grids, shops on the ground floor, roof props, a dark ground and a low sun.
 // Everything is merged into a handful of meshes (one per material), so a whole city costs ~8 draw calls.
@@ -88,10 +90,29 @@ export function buildCityEnvironment(track, scene) {
   const tints = [[1, 0.96, 0.92], [0.95, 0.88, 0.9], [1, 0.9, 0.8], [0.9, 0.92, 1], [1, 1, 1]];
   let count = 0;
   const hw = track.samples[0].halfWidth, clear = hw + track.runoff + 6.5;     // buildings stand behind the pavement
+  // the street fronts (V6-C): terraced buildings right behind the pavement, with shops on the ground floor, along both sides of the main road
+  const fronts = [], mouth = mouthPredicate(track, 16);
+  for (const side of [-1, 1]) {
+    let sv = 4 + (side > 0 ? 7 : 0);
+    while (sv < track.lapLength - 14) {
+      const dFront = 12 + rnd() * 11, depth = 13 + rnd() * 5, tall = rnd() < 0.16, floors = tall ? 9 + ((rnd() * 8) | 0) : 3 + ((rnd() * 4) | 0), h = floors * 3.5;
+      const sm = track.samples[Math.min(track.samples.length - 1, Math.round((sv + dFront / 2) / track.step))];
+      const cxx = sm.px + sm.rx * side * (FRONT_LAT + depth / 2), czz = sm.pz + sm.rz * side * (FRONT_LAT + depth / 2);
+      sv += dFront + 0.5 + (rnd() < 0.18 ? 5 : 0);
+      if (mouth(cxx, czz) || keepClear.some(([q, r]) => (q.px - cxx) ** 2 + (q.pz - czz) ** 2 < (r + dFront * 0.5) ** 2)) continue;
+      let tooClose = false; for (const q of road) if ((q.px - cxx) ** 2 + (q.pz - czz) ** 2 < (FRONT_LAT + depth * 0.5 - 2) ** 2) { tooClose = true; break; }
+      if (tooClose) continue;                                                   // another stretch of the road passes too close (a tight corner)
+      const rot = Math.atan2(sm.pz - czz, sm.px - cxx), kind = tall ? 2 : (rnd() < 0.6 ? 0 : 1), tint = tints[(rnd() * tints.length) | 0];
+      boxInto(F[kind], roofG, cxx, czz, depth, dFront, h, rot, [8, 7], tint, 4.5);
+      boxInto(shopG, null, cxx, czz, depth + 0.3, dFront + 0.3, 4.5, rot, [16, 4.5], [1, 1, 1]);
+      if (rnd() < 0.5) boxInto(tankG, tankG, cxx + (rnd() - 0.5) * 3, czz + (rnd() - 0.5) * 3, 2.2, 2.2, 2.4, rot, null, [1, 1, 1], h + 4.5);
+      fronts.push({ s: sv - dFront / 2, cx: cxx, cz: czz, rot, w: depth, d: dFront, h, y0: 4.5 }); count++;
+    }
+  }
   for (let x = minX - 160; x <= maxX + 160; x += 28) for (let z = minZ - 160; z <= maxZ + 160; z += 28) {
     const jx = x + (rnd() - 0.5) * 8, jz = z + (rnd() - 0.5) * 8, w = 14 + rnd() * 12, d = 14 + rnd() * 12;
     const { p, d: dist } = nearest(jx, jz);
-    if (dist < clear + Math.max(w, d) * 0.6) continue;
+    if (dist < clear + Math.max(w, d) * 0.6 || dist < FRONT_LAT + 22) continue;          // the street fronts cover this band
     if (keepClear.some(([q, r]) => (q.px - jx) ** 2 + (q.pz - jz) ** 2 < (r + Math.max(w, d) * 0.6) ** 2)) continue;
     const street = dist < clear + 28, far = Math.hypot(jx - cx, jz - cz) > 420;
     const kind = far ? (rnd() < 0.7 ? 2 : 0) : (rnd() < 0.55 ? 0 : 1);
@@ -108,13 +129,14 @@ export function buildCityEnvironment(track, scene) {
   group.add(buildings);
 
   const crowd = createCrowd(track); group.add(crowd.group);
+  const street = buildStreetProps(track, fronts); group.add(street.group);
   const sky = createCitySky(); group.add(sky.mesh);
   scene.add(group);
 
   return {
     group, terrain: null, sunDir: CITY_SUN_DIR, buildings: count, sky,
-    update(camera, t = 0) { sky.update(camera, t); crowd.update(camera, t); },
-    setDetail(f) { crowd.setDetail(f * 1); },           // the city itself is a few merged meshes; the crowd thins out with the quality level
+    update(camera, t = 0) { sky.update(camera, t); crowd.update(camera, t); street.update(camera); },
+    setDetail(f) { crowd.setDetail(f * 1); street.setDetail(f); },           // the city itself is a few merged meshes; the crowd thins out with the quality level
     crowd,
     applySurfaces(tex, flags) { sky.setClouds(flags?.clouds !== false); },       // the city keeps its own colours; the clouds follow the quality level
     stats: { buildings: count, crowd: crowd.count },

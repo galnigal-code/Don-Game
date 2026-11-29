@@ -34,8 +34,8 @@ export function createCrowd(track) {
   const rng = createRng(33), places = crowdPlaces(track, rng), N = places.length, group = new THREE.Group();
   const col = new THREE.Color(), mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
   const mk = (geo, mat, n) => { const m = new THREE.InstancedMesh(geo, mat, Math.max(1, n)); m.frustumCulled = false; group.add(m); return m; };
-  const body = mk(new THREE.CylinderGeometry(0.26, 0.32, 1.15, 7), new THREE.MeshLambertMaterial(), N);
-  const head = mk(new THREE.SphereGeometry(0.2, 8, 6), new THREE.MeshLambertMaterial(), N);
+  const body = mk(new THREE.CylinderGeometry(0.26, 0.32, 1.15, 6), new THREE.MeshLambertMaterial(), N);
+  const head = mk(new THREE.SphereGeometry(0.2, 6, 4), new THREE.MeshLambertMaterial(), N);
   const arms = mk(new THREE.BoxGeometry(0.11, 0.7, 0.11).translate(0, 0.35, 0), new THREE.MeshLambertMaterial(), N * 2);
   const nFlags = places.filter((p) => p.flag).length;
   const flagTex = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 40; const g = c.getContext('2d'); for (let i = 0; i < 8; i++) for (let j = 0; j < 5; j++) { g.fillStyle = (i + j) % 2 ? '#111' : '#fff'; g.fillRect(i * 8, j * 8, 8, 8); } return new THREE.CanvasTexture(c); })();

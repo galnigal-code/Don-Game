@@ -91,7 +91,8 @@ for (const q of [2, 3]) {
     const info = await page.evaluate(() => ({ calls: __game.renderer.info.render.calls, tris: __game.renderer.info.render.triangles }));
     const budget = q === 3 ? 130 : 100;
     check(info.calls <= budget, `city q${q} ${label}: ${info.calls} draw calls (budget ${budget})`);
-    check(info.tris <= 160000, `city q${q} ${label}: ${info.tris} triangles (budget 160k)`);
+    const triBudget = q >= 3 ? 200000 : 160000;     // V6: the best tier may draw more
+    check(info.tris <= triBudget, `city q${q} ${label}: ${info.tris} triangles (budget ${triBudget / 1000}k)`);
   };
   await sample('start grid');
   await sample('a bend with opponents', () => { const g = __game, c = g.world.player; g.paused = true; c.s = 1250; c.d = 0; g.world.cars.forEach((o, i) => { if (!o.isPlayer) { o.s = 1256 + i * 6; o.d = -4 + i * 3; } }); });

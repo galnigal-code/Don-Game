@@ -81,3 +81,8 @@
 ## V6-B (29.11): the road
 - Wet dark asphalt (standard material, low roughness, very weak sky reflection: the sun never washes the road out), white dashed centre line.
 - Roadside: low concrete foot + see-through metal fence (crowd shows through) + planters with bushes; open at branch mouths. 3 draw calls. Sim line unchanged.
+
+## V6-C (29.11): street life
+- `render/StreetProps.js`: trees, street lamps with glowing heads, feather flags, shop awnings, café umbrellas and balconies. 3 merged meshes per chunk; 6 chunks along the lap, only those within 420 m of the camera are drawn.
+- `CityEnvironment`: continuous street fronts (terraced buildings with shops, some glass towers) along both sides of the main road at 22.5 m; the old grid buildings stay behind them.
+- Perf budgets: q2 160k triangles, q3 200k (was 160k). Crowd figures got lighter. Quality "good" shows 80% of the decor.
