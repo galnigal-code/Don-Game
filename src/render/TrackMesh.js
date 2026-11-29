@@ -9,9 +9,9 @@ function roadTexture() {
   const c = document.createElement('canvas');
   c.width = 256; c.height = 512;
   const g = c.getContext('2d');
-  g.fillStyle = '#55504b'; g.fillRect(0, 0, 256, 512);
+  g.fillStyle = '#625d63'; g.fillRect(0, 0, 256, 512);
   for (let i = 0; i < 2500; i++) {
-    const v = 70 + Math.random() * 40;
+    const v = 84 + Math.random() * 40;
     g.fillStyle = `rgba(${v},${v - 4},${v - 8},0.35)`;
     g.fillRect(Math.random() * 256, Math.random() * 512, 2, 2);
   }
@@ -21,13 +21,13 @@ function roadTexture() {
 }
 
 /** Lane markings on a transparent background, drawn as a thin overlay above the asphalt (so the asphalt photo can show through). */
-function markingsTexture() {
+function markingsTexture(white = false) {
   const c = document.createElement('canvas');
   c.width = 256; c.height = 512;
   const g = c.getContext('2d');
   g.fillStyle = '#f4efe3';                       // edge lines
   g.fillRect(8, 0, 6, 512); g.fillRect(242, 0, 6, 512);
-  g.fillStyle = '#f2d24a';                       // dashed centre line: 6 m dash, 4 m gap per 10 m tile
+  g.fillStyle = white ? '#f4f1ea' : '#f2d24a';   // dashed centre line (white in the city): 6 m dash, 4 m gap per 10 m tile
   g.fillRect(124, 0, 8, 307);
   const t = new THREE.CanvasTexture(c);
   t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
@@ -89,8 +89,9 @@ function kerbTexture() {
 /** The city: asphalt, red-white kerbs, pavements and the start gate. The buildings are in CityEnvironment. */
 function buildCityRoad(track) {
   const group = new THREE.Group();
-  const road = new THREE.MeshLambertMaterial({ color: 0xffffff, map: roadTexture(), side: THREE.DoubleSide });
-  const markings = new THREE.MeshLambertMaterial({ map: markingsTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  // wet asphalt: a standard material with a lowish roughness; with a reflection map (quality 2+) it mirrors the sunset sky a little
+  const road = new THREE.MeshStandardMaterial({ color: 0xffffff, map: roadTexture(), roughness: 0.55, metalness: 0.03, envMapIntensity: 0.12, side: THREE.DoubleSide });
+  const markings = new THREE.MeshLambertMaterial({ map: markingsTexture(true), emissive: 0x555550, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const kerb = new THREE.MeshLambertMaterial({ map: kerbTexture(), side: THREE.DoubleSide });
   const walk = new THREE.MeshLambertMaterial({ color: 0x8a8090, side: THREE.DoubleSide });
   const roadFallback = road.map;
@@ -131,8 +132,10 @@ function buildCityRoad(track) {
     if (useTex) { tex.road.diff.repeat.set(Math.max(1, (hw * 2) / 3.4), 3); if (tex.road.nor) tex.road.nor.repeat.set(Math.max(1, (hw * 2) / 3.4), 3); }
     road.map = useTex ? tex.road.diff : roadFallback;
     road.normalMap = useTex && flags.normal ? tex.road.nor : null;
+    road.color.setHex(useTex ? 0x78747e : 0xffffff);              // the photo is light grey: tint it down to dark wet asphalt
     road.needsUpdate = true;
   };
+  group.userData.setEnv = (env) => { if (road.envMap !== env) { road.envMap = env; road.needsUpdate = true; } };
   return group;
 }
 

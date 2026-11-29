@@ -77,3 +77,7 @@
 ## V6-A (29.11): sky and light
 - `render/CitySky.js`: a sky dome (warm gradient, lit clouds, low sun ~15 deg up, left of the road ahead). The sun is part of the sky only: no additive sprite, nothing over the road. Clouds off on quality 0.
 - City theme: solid warm background (the dome draws the sky), exposure 1.0, per-theme reflection map for the cars.
+
+## V6-B (29.11): the road
+- Wet dark asphalt (standard material, low roughness, very weak sky reflection: the sun never washes the road out), white dashed centre line.
+- Roadside: low concrete foot + see-through metal fence (crowd shows through) + planters with bushes; open at branch mouths. 3 draw calls. Sim line unchanged.

@@ -181,7 +181,7 @@ export class Game {
     this.env.setDetail(L.decor);
     this.envMap = this.gfx.setReflections(L.reflect); this.gfx.setShadows(L.shadows);
     for (const v of this.views || []) { v.setGloss?.(level >= 3); v.setEnv?.(this.envMap); }
-    this.trackMesh.userData.applySurfaces(this.surfaceTex, L);
+    this.trackMesh.userData.applySurfaces(this.surfaceTex, L); this.trackMesh.userData.setEnv?.(this.envMap);
     this.env.applySurfaces(this.surfaceTex, L);
     try { localStorage.setItem('dongame.quality', String(level)); } catch { /* ignore */ }
   }
