@@ -66,7 +66,7 @@ describe('the branches exist and are laid out sensibly', () => {
   it('the branches lie inside one lap and do not overlap in a way that confuses the entry (windows are on the road, narrow)', () => {
     for (const b of city.branches) {
       expect(b.sa).toBeGreaterThanOrEqual(0); expect(b.sb).toBeLessThan(L); expect(b.entry[0]).toBeLessThan(b.entry[1]);
-      expect(b.entry[1] - b.entry[0]).toBeLessThanOrEqual(6); expect(Math.min(...b.entry)).toBeGreaterThanOrEqual(-city.samples[0].halfWidth - city.runoff);
+      expect(b.entry[1] - b.entry[0]).toBeLessThanOrEqual(8); expect(Math.min(...b.entry)).toBeGreaterThanOrEqual(-city.samples[0].halfWidth - city.runoff);
     }
     expect(B.sky.entry[0]).toBeGreaterThan(0); expect(B.neo.entry[1]).toBeLessThan(0); expect(B.secret.entry[0]).toBeGreaterThan(6);       // sky: the right, neo: the left, secret: only the very right edge (the inside of the last corner)
   });
@@ -96,7 +96,7 @@ describe('entering and leaving a branch', () => {
       const { log, car } = run(b, b.entryCenter, { lap: 1 }); expect([...log.routes].sort()).toEqual([0, b.index]); expect(log.walls).toBe(0); expect(car.respawns).toBe(0);
     });
     it(`${b.id}: a car that misses the entry window stays on the road, with no penalty`, () => {
-      const other = b.entryCenter > 0 ? b.entry[0] - 3.2 : b.entry[1] + 3.2;
+      const other = b.entryCenter > 0 ? b.entry[0] - 3.2 : 0;      // clearly outside (the grace is 1.2 m); the road centre line enters nothing
       const { car, log } = run(b, other, { steps: 60 * 6 }); expect([...log.routes]).toEqual([0]); expect(log.walls).toBe(0); expect(car.speed).toBeGreaterThan(C.CRUISE_SPEED * 0.99);
     });
   }
@@ -189,7 +189,7 @@ describe('bots and the branches', () => {
 
 describe('the secret door is a real shortcut (V5-E)', () => {
   const timeTo = (route, sTarget) => {
-    const b = B.secret, d = route ? (b.entry[0] + b.entry[1]) / 2 : 5.5;
+    const b = B.secret, d = route ? (b.entry[0] + b.entry[1]) / 2 : 2;
     const car = createCar({ s: b.sa - 60, d: (b.entry[0] + b.entry[1]) / 2 }); car.speed = C.CRUISE_SPEED; car.state = 'driving'; car.lastCheckpointS = 0;
     let t = 0;
     for (let i = 0; i < 60 * 40 && car.s < sTarget; i++) { driveSimple(car, city, car.route ? 0 : d); stepCar(car, DT, city); t += DT; if (car.wallHit) car.wallHit = false; }
@@ -203,5 +203,48 @@ describe('the secret door is a real shortcut (V5-E)', () => {
   it('the door is on the inside of the road (right), the building does not touch the road, and the jump lands before the finishing line', () => {
     expect(B.secret.building.dIn).toBeGreaterThan(city.samples[0].halfWidth + city.runoff + 1);
     expect(B.secret.sb).toBeLessThan(L - 80);
+  });
+});
+
+describe('forgiving entries (V6-F)', () => {
+  const drive = (b, dFn, { speed = C.CRUISE_SPEED } = {}) => {
+    const car = createCar({ s: b.sa - 40, d: dFn(0) }); car.speed = speed; car.state = 'driving'; car.lastCheckpointS = 0;
+    for (let i = 0; i < 60 * 3 && car.s < b.sa + 40; i++) { driveSimple(car, city, car.route ? 0 : dFn(i)); stepCar(car, DT, city); }
+    return car;
+  };
+  for (const b of city.branches) {
+    it(`${b.id}: a car that is 1 m outside the window when it crosses the line is still taken in`, () => {
+      const d = b.entryCenter > 0 ? Math.max(b.entry[0] - 0.9, -6.9) : Math.min(b.entry[1] + 0.9, 6.9);
+      const car = drive(b, () => d); expect(car.route, b.id).toBe(b.index);
+    });
+    it(`${b.id}: a steering correction after the line (inside the window within 14 m) still enters, with the car where it was`, () => {
+      const inside = Math.min(6.9, Math.max(-6.9, b.entryCenter)), outside = b.entryCenter > 0 ? b.entry[0] - 3 : b.entry[1] + 3;
+      const car = drive(b, (i) => (i < 12 ? outside : inside)); expect(car.route, b.id).toBe(b.index); expect(Math.abs(car.d)).toBeLessThan(b.hw);
+    });
+  }
+  it('the road centre line and the left/right lanes of an ordinary driver enter nothing', () => {
+    for (const d of [0, -1, 1]) {
+      const car = createCar({ s: 20, d }); car.speed = C.CRUISE_SPEED; car.state = 'driving'; car.lastCheckpointS = 0; const seen = new Set();
+      for (let i = 0; i < 60 * 70 && car.s < L - 20; i++) { driveSimple(car, city, d); stepCar(car, DT, city); seen.add(car.route); }
+      expect([...seen], `lane ${d}`).toEqual([0]);
+    }
+  });
+});
+
+describe('no teleporting when the route changes (V6-F)', () => {
+  it('wild drivers: at every entry and exit the car moves no more than a normal step plus 0.8 m in the world (it is not thrown sideways or back)', () => {
+    const T = {}, pos = (car) => { const p = city.sample(car.s, T, car.route); return [p.px + p.rx * car.d, p.pz + p.rz * car.d]; };
+    let worst = 0, changes = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const rng = createRng(seed * 5 + 1), car = createCar({ s: 10, d: 0 }); car.speed = C.CRUISE_SPEED; car.state = 'driving'; car.lastCheckpointS = 0; let plan = 0, steer = 0, prev = pos(car), prevRoute = 0;
+      for (let i = 0; i < 60 * 125 && car.s < 3800; i++) {
+        if (--plan <= 0) { plan = 20 + rng() * 60; steer = (rng() - 0.5) * 2 * (rng() < 0.5 ? 1 : 0.4); }
+        car.input.steer = steer; stepCar(car, DT, city);
+        const cur = pos(car);
+        if (car.route !== prevRoute) { changes++; worst = Math.max(worst, Math.hypot(cur[0] - prev[0], cur[1] - prev[1]) - car.speed * DT); }
+        prev = cur; prevRoute = car.route;
+      }
+    }
+    expect(changes).toBeGreaterThan(200); expect(worst).toBeLessThan(0.8);
   });
 });

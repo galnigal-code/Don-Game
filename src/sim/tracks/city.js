@@ -58,11 +58,8 @@ export function secretPath(m, B, sa, sb, dStart, dEnd, R, yTunnel, yDeck, dA = 2
   const dAt = (sv) => { const t = (sv - sa) / Ls, t2 = t * t, t3 = t2 * t; return (2 * t3 - 3 * t2 + 1) * dStart + (t3 - 2 * t2 + t) * 0 + (-2 * t3 + 3 * t2) * dA + (t3 - t2) * Ls * mA; };
   for (let sv = sa; sv < sEnd; sv += 6) pts.push(m(sv, dAt(sv), 0));
   const pose = (sv, d) => { const p = m(sv, d), q = m(sv + 1, d), o = m(sv - 1, d); return { x: p.x, z: p.z, th: Math.atan2(q.z - o.z, q.x - o.x) }; };
-  // pick the landing lateral so that the straight of the cut already points along the finishing straight (no second arc, no kink at the lip)
   const A = pose(sEnd, dA); A.th += alpha;
-  const cA = [A.x - R * Math.sin(A.th), A.z + R * Math.cos(A.th)], wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-  let bestD = dEnd, bestE = 1e9;
-  for (let dd = -2; dd <= 9; dd += 0.05) { const Bp = pose(sb, dd), cB = [Bp.x - R * Math.sin(Bp.th), Bp.z + R * Math.cos(Bp.th)], e = Math.abs(wrap(Bp.th - Math.atan2(cB[1] - cA[1], cB[0] - cA[0]))); if (e < bestE) { bestE = e; bestD = dd; } }
+  const bestD = dEnd;                                          // the lip ends over the road, dEnd m to the right of its centre line
   const cut = dubinsRSR(A, pose(sb, bestD), R); dEnd = bestD; cut[0] = m(sEnd, dA, 0); cut[cut.length - 1] = m(sb, dEnd, 0);
   for (const p of cut) pts.push(p);
   const u = [0]; for (let i = 1; i < pts.length; i++) u.push(u[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z));
@@ -71,7 +68,7 @@ export function secretPath(m, B, sa, sb, dStart, dEnd, R, yTunnel, yDeck, dA = 2
   return pts;
 }
 const alley = (id, sa, sb, dIn, R) => ({
-  id, kind: 'alley', hw: 5.5, sa, sb, end: 'merge', entry: [dIn - 2.4, dIn + 2.4], exact: true,
+  id, kind: 'alley', hw: 5.5, sa, sb, end: 'merge', entry: [dIn - 3.0, dIn + 3.0], exact: true,
   boxes: [{ u: 0.55, d: -2 }, { u: 0.55, d: 2 }],      // the straight in the middle: a shortcut is not a loss of boxes
   pads: [{ u: 0.24, d: 0 }],                  // just after the first bend: the long straight that follows lets the boost wear off before the second bend
   path: (m) => cornerCut(m, sa, sb, dIn, R),
@@ -94,21 +91,21 @@ function lane(m, sa, sb, d0, legs, rises, step = 10) {
 const SECRET_BUILDING = { s0: 1536, s1: 1605, dIn: 13.5, dOut: 50, door: [1548, 1559] };
 export const BRANCHES = [
   alley('alleyA', 530, 850, 6.2, 75),         // cuts the corner after the right-hand side
-  alley('alleyB', 1130, 1495, 4, 75),        // cuts the corner before the last one (the last corner belongs to the secret door)
+  alley('alleyB', 1130, 1495, 5.6, 75),        // cuts the corner before the last one (the last corner belongs to the secret door)
   { // long elevated track on the inside of the loop: leaves the road to the right, climbs OFF the road, comes back down
-    id: 'sky', kind: 'elevated', hw: 5.5, sa: 110, sb: 400, end: 'merge', entry: [3, 9], exact: true,
+    id: 'sky', kind: 'elevated', hw: 5.5, sa: 110, sb: 400, end: 'merge', entry: [3, 10], exact: true,
     boxes: [{ u: 0.42, d: -2.5 }, { u: 0.42, d: 2.5 }, { u: 0.5, d: 0 }, { u: 0.58, d: -2.5 }, { u: 0.58, d: 2.5 }],
     pads: [{ u: 0.1, d: 0 }],       // early: the boost has worn off before the bend that follows (R~50 holds 45 m/s)
     path: (m) => lane(m, 110, 400, 6, [{ from: 124, to: 214, d: 18 }, { from: 296, to: 386, d: 6 }], [{ from: 166, to: 270, y: 8 }, { from: 292, to: 386, y: 0 }]),
   },
   { // short floating track on the outside, ends in an open lip: the car jumps back onto the road
-    id: 'neo', kind: 'neo', hw: 5.5, sa: 900, sb: 1140, end: 'jump', entry: [-9, -3], jumpVy: 3, exact: true,
+    id: 'neo', kind: 'neo', hw: 5.5, sa: 900, sb: 1140, end: 'jump', entry: [-10, -3], jumpVy: 3, exact: true,
     boxes: [{ u: 0.5, d: -2.5 }, { u: 0.5, d: 2.5 }, { u: 0.58, d: 0 }],
     pads: [{ u: 0.5, d: 0 }],
     path: (m) => lane(m, 900, 1140, -6, [{ from: 914, to: 1000, d: -25 }, { from: 1030, to: 1126, d: -3 }], [{ from: 950, to: 1050, y: 7 }]),
   },
   { // the secret door: a garage door in a building on the INSIDE of the last straight, a dark climbing tunnel, a floating deck that cuts the last corner
-    id: 'secret', kind: 'secret', hw: 5, sa: 1525, sb: 1860, end: 'jump', entry: [6.4, 10.6], jumpVy: 3.5, exact: true,
+    id: 'secret', kind: 'secret', hw: 5, sa: 1525, sb: 1860, end: 'jump', entry: [7.6, 10.6], jumpVy: 3.5, exact: true,
     boxes: [{ u: 0.7, d: -2.2 }, { u: 0.7, d: 2.2 }],
     pads: [{ u: 0.5, d: 0 }],
     building: { s0: 1536, s1: 1605, dIn: 13.5, dOut: 50, height: 24, door: [1548, 1559], doorH: 5.2, exit: [44, 32, 3.5, 10.5] },

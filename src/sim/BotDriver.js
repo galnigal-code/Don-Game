@@ -11,7 +11,7 @@ function steerTowards(car, track, target, here) {
   const ff = here.curvature * car.speed * C.DRIFT_K;
   const desiredYaw = clamp(Math.atan2(target - car.d, look) * 1.2 + ff, -C.MAX_YAW * 0.8, C.MAX_YAW * 0.8);
   const sf = clamp(car.speed / C.CRUISE_SPEED, 0.25, 1);
-  return clamp(desiredYaw * (C.YAW_RETURN / C.STEER_RATE) / sf + (desiredYaw - car.yaw) * 2, -1, 1);
+  return clamp(desiredYaw * (C.YAW_RETURN / C.STEER_RATE) / sf + (desiredYaw - car.yaw) * 0.8, -1, 1);       // the car now answers about 2.5x faster (V6-F), so the correction gain is lower
 }
 
 export function driveSimple(car, track, offset = 0) {

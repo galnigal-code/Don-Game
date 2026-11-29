@@ -171,9 +171,9 @@ export function stepCar(car, dt, track) {
     const limit = edge === 'wall' || edge === 'cliff' ? hw - C.HALF_WIDTH : (side < 0 ? sm.sandLimL : sm.sandLimR) ?? hw + CONFIG.track.SAND_EXTRA;
     if (absd > limit) {
       car.d = side * limit;
-      if (car.yaw * side > 0) car.yaw = -car.yaw * 0.4;
-      if (car.vd * side > 0) car.vd = -car.vd * CONFIG.bump.WALL_BOUNCE;
-      if (car.wallCooldown <= 0) { if (edge === 'wall' || edge === 'cliff') car.speed *= 0.85; car.wallCooldown = CONFIG.track.WALL_PUSH_COOLDOWN; car.wallHit = true; }      // the outer fence of the shoulder never slows (user rule: nothing off the road slows the car)
+      if (car.yaw * side > 0) car.yaw *= 0.15;                    // V6-F: the car slides along a wall instead of ricocheting off it
+      if (car.vd * side > 0) car.vd = 0;
+      if (car.wallCooldown <= 0) { if (edge === 'wall' || edge === 'cliff') car.speed *= 0.9; car.wallCooldown = CONFIG.track.WALL_PUSH_COOLDOWN; car.wallHit = true; }      // the outer fence of the shoulder never slows (user rule: nothing off the road slows the car)
     }
   }
 

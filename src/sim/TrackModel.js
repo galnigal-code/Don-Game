@@ -240,14 +240,16 @@ export function createTrack(arg, segmentsArg, rampsArg) {
       }
       for (let k = 0; k < nb; k++) { const a = Math.max(0, k - 3), b2 = Math.min(nb - 1, k + 3); bs[k].curvature = (hdg[b2] - hdg[a]) / Math.max(1, b2 - a); }
       const latOf = (pt, sv) => { const p = sampleMain(sv, {}); return (pt.x - p.px) * p.rx + (pt.z - p.pz) * p.rz; };
+      const lonOf = (pt, sv) => { const p = sampleMain(sv, {}); return ((pt.x - p.px) * p.tx + (pt.z - p.pz) * p.tz) / Math.max(1e-6, Math.hypot(p.tx, p.tz)); };
       const first = pts[0], last = pts[pts.length - 1], mb = sampleMain(bd.sb, {});
       branches.push({
         index: bi + 1, id: bd.id, kind: bd.kind, sa: bd.sa, sb: bd.sb, hw: bd.hw, end: bd.end, entry: bd.entry, boxes: bd.boxes || [], pads: bd.pads || [], building: bd.building || null,
         bank: bd.kind === 'alley' ? 1 : 0.6, length: total, warp: (bd.sb - bd.sa) / total, n: nb, samples: bs, step: total / (nb - 1),
-        entryCenter: latOf(first, bd.sa), exitD: latOf(last, bd.sb), exitH: bd.end === 'jump' ? last.y - mb.py : 0, jumpVy: bd.jumpVy ?? 3,
+        entryCenter: latOf(first, bd.sa), exitD: latOf(last, bd.sb), exitDs: lonOf(last, bd.sb), exitH: bd.end === 'jump' ? last.y - mb.py : 0, jumpVy: bd.jumpVy ?? 3,
       });
     });
   }
+  const ENTRY_GRACE = 1.2, ENTRY_CAPTURE = 14, mScratch = {}, bScratch = {};
   const sampleBranch = (br, s, out) => {
     const lap = Math.floor(s / lapLength), sl = s - lap * lapLength;
     const u = Math.min(1, Math.max(0, (sl - br.sa) / (br.sb - br.sa)));
@@ -293,15 +295,36 @@ export function createTrack(arg, segmentsArg, rampsArg) {
         const k0 = Math.floor(prevS / lapLength), k1 = Math.floor(car.s / lapLength);
         for (let k = k0; k <= k1; k++) for (const br of branches) {
           const a = br.sa + k * lapLength;
-          if (prevS < a && car.s >= a && car.d >= br.entry[0] && car.d <= br.entry[1]) {
-            car.route = br.index; car.routeLap = k; car.d -= br.entryCenter; return true;
-          }
+          if (car.s < a || prevS > a + ENTRY_CAPTURE) continue;
+          // forgiving entry (V6-F): crossing the start line up to ENTRY_GRACE m outside the window still counts, and a car that is inside the
+          // window within ENTRY_CAPTURE m after the line is taken onto the branch too (a late steering correction is not punished)
+          const crossing = prevS < a && car.d >= br.entry[0] - ENTRY_GRACE && car.d <= br.entry[1] + ENTRY_GRACE;
+          const late = prevS >= a && car.s <= a + ENTRY_CAPTURE && car.d >= br.entry[0] && car.d <= br.entry[1];
+          if (!crossing && !late) continue;
+          // the car keeps its exact place in the world: find the s on the branch whose centre point is closest to the car, and measure the
+          // lateral offset and heading against the branch's own centre line there (no sideways or backwards jump)
+          sampleMain(car.s, mScratch);
+          const wx = mScratch.px + mScratch.rx * car.d, wz = mScratch.pz + mScratch.rz * car.d;
+          let bestS = Math.max(a, car.s - 8), bestE = Infinity;
+          for (let sv = Math.max(a, car.s - 8); sv <= car.s + 2; sv += 0.5) { sampleBranch(br, sv, bScratch); const e = (bScratch.px - wx) ** 2 + (bScratch.pz - wz) ** 2; if (e < bestE) { bestE = e; bestS = sv; } }
+          sampleBranch(br, bestS, bScratch); sampleMain(bestS, mScratch);
+          const nd = (wx - bScratch.px) * bScratch.rx + (wz - bScratch.pz) * bScratch.rz;
+          let dh = mScratch.heading - bScratch.heading; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI;
+          const lim = br.hw - 0.95; car.s = bestS;
+          car.route = br.index; car.routeLap = k; car.d = Math.max(-lim, Math.min(lim, nd)); car.yaw += dh; return true;
         }
         return false;
       }
       const br = branches[car.route - 1];
       if (car.s >= br.sb + car.routeLap * lapLength) {
-        car.route = 0; car.d += br.exitD;
+        // back on the main road at the very same place in the world: project the car's world position onto the main road near sb
+        sampleBranch(br, car.s, bScratch);
+        const wx = bScratch.px + bScratch.rx * car.d, wz = bScratch.pz + bScratch.rz * car.d, bh = bScratch.heading;
+        let bestS = car.s, bestE = Infinity;
+        for (let sv = car.s - 16; sv <= car.s + 16; sv += 0.25) { sampleMain(sv, mScratch); const e = Math.abs((wx - mScratch.px) * mScratch.tx + (wz - mScratch.pz) * mScratch.tz); if (e < bestE) { bestE = e; bestS = sv; } }
+        sampleMain(bestS, mScratch);
+        let dh = bh - mScratch.heading; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI;
+        car.route = 0; car.s = bestS; car.d = (wx - mScratch.px) * mScratch.rx + (wz - mScratch.pz) * mScratch.rz; car.yaw += dh;
         if (br.end === 'jump') { car.h += br.exitH; car.vy = Math.max(car.vy, br.jumpVy); car.yaw *= 0.25; }   // the lip guides the car straight: it cannot steer in the air
         return true;
       }

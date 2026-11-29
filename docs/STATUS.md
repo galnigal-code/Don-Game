@@ -94,3 +94,8 @@
 ## V6-E (29.11): HUD
 - Speed in a dark capsule with a gauge icon (needle follows the speed); a route label under the lap counter on the city ("כביש ראשי", "סמטה", "מסלול עילי", "מסלול עתידני", "הסוד!"), highlighted when off the main road. Map moved down a little.
 - docs/preview/v6-game-before-after.png: before / after screenshots from the real game.
+
+## V6-F (29.11): steering and entries
+- Entries: windows are wider and forgiving (1.2 m grace at the line, and a late correction within 14 m after the line still enters); the car keeps its exact world position at every entry and exit (no sideways/backwards snap; max 0.26 m, was up to 2.3 m). The road centre lines enter nothing.
+- Steering: the car now answers about 2.5x faster (STEER_RATE 4.0, YAW_RETURN 5.0, same top lateral speed): a released wheel stops the sideways drift in ~0.7 s instead of >1.5 s. Walls: the car slides along a wall instead of ricocheting (yaw is damped, not reversed), 10 % slowdown (was 15 %).
+- Secret exit lands at d=3 (was the kerb), alley B window/exit adjusted so the centre lanes never enter a branch by accident.
