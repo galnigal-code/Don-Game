@@ -817,7 +817,8 @@ export class Game {
     this.frameSounds(player, target);
     this.particles.update(dt, this.camera, this.renderer.domElement.height);
     const lap = this.track.lapAt(player.s);
-    this.hud.update({ car: player, cars: w.cars, length: this.track.finishS, roller: w.roller, lap, laps: this.track.laps });
+    const routeKind = this.track.branches?.length ? (player.route ? this.track.branches[player.route - 1].kind : 'road') : null;       // the route label exists on the city only
+    this.hud.update({ car: player, cars: w.cars, length: this.track.finishS, roller: w.roller, lap, laps: this.track.laps, routeKind });
     if (this.track.laps > 1 && (this.state === 'racing') && lap !== this.lastLap) {
       if (this.lastLap > 0 && lap === this.track.laps) this.showToast('הקפה אחרונה!', 2200);
       this.lastLap = lap;

@@ -11,8 +11,9 @@ export function createHud(root, { onRestart, onRecalibrate, onSkip }) {
   root.innerHTML = `
     <div id="hud-top">
       <div id="hud-pos"><span class="lbl">מקום</span><b>1</b><span class="of">/4</span></div>
-      <div id="hud-speed"><b>0</b> קמ"ש</div>
+      <div id="hud-speed"><svg class="gauge" viewBox="0 0 34 34" aria-hidden="true"><path d="M5 25 A13 13 0 1 1 29 25" fill="none" stroke="#5cc8ff" stroke-width="3.5" stroke-linecap="round"/><path id="gauge-needle" d="M17 21 L24 11" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg><span class="num"><b>0</b> קמ"ש</span></div>
       <div id="hud-lap" hidden>הקפה <b>1</b>/2</div>
+      <div id="hud-route" hidden><span class="flag">🏁</span><span id="hud-route-name">כביש ראשי</span></div>
     </div>
     <div id="hud-progress"><div id="hud-dots"></div></div>
     <button id="btn-turbo" class="gbtn" aria-label="טורבו"><span id="turbo-ring"></span><span class="ico">🔥</span><span id="turbo-count">2</span></button>
@@ -72,11 +73,16 @@ export function createHud(root, { onRestart, onRecalibrate, onSkip }) {
     box.appendChild(rollerDot);
   };
 
-  hud.update = ({ car, cars, length, roller, lap = 1, laps = 1 }) => {
+  const ROUTE_NAMES = { road: 'כביש ראשי', alley: 'סמטה', elevated: 'מסלול עילי', neo: 'מסלול עתידני', secret: 'הסוד! 🤫' };
+  hud.update = ({ car, cars, length, roller, lap = 1, laps = 1, routeKind = null }) => {
     const lapEl = $('hud-lap');
     if (lapEl.hidden === (laps > 1)) lapEl.hidden = !(laps > 1);
     if (laps > 1) set('lap', lapEl, `הקפה ${lap}/${laps}`);
-    set('spd', $('hud-speed').firstElementChild, String(Math.round(car.speed * 3.6)));
+    set('spd', $('hud-speed').querySelector('b'), String(Math.round(car.speed * 3.6)));
+    const needle = $('gauge-needle'), ang = Math.round(Math.min(1, car.speed / 70) * 12) * 12 - 60; if (needle && last.ndl !== ang) { last.ndl = ang; needle.setAttribute('transform', `rotate(${ang} 17 21)`); }
+    const routeEl = $('hud-route'), showRoute = routeKind !== null;
+    if (routeEl.hidden === showRoute) routeEl.hidden = !showRoute;
+    if (showRoute) { const nm = ROUTE_NAMES[routeKind] || ROUTE_NAMES.road; set('rn', $('hud-route-name'), nm); routeEl.classList.toggle('special', routeKind !== 'road'); }
     const posEl = $('hud-pos');
     set('pos', posEl.querySelector('b'), car.state === 'eliminated' ? '✕' : String(car.finishTime != null ? car.place : car.rank));
     set('of', posEl.querySelector('.of'), '/' + cars.length);

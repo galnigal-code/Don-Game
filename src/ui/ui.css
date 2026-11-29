@@ -13,8 +13,10 @@ html, body { margin: 0; height: 100%; background: #1a1209; overflow: hidden;
 #hud-pos .lbl { font-size: clamp(12px, 3.4vmin, 18px); }
 #hud-pos b { font-size: clamp(28px, 8vmin, 50px); font-weight: 700; color: #ffd23f; line-height: 1; }
 #hud-pos .of { font-size: clamp(14px, 4vmin, 22px); opacity: .85; direction: ltr; unicode-bidi: isolate; }
-#hud-speed { font-size: clamp(12px, 3.4vmin, 18px); opacity: .95; min-width: 90px; text-align: right; direction: rtl; }
-#hud-speed b { font-size: clamp(20px, 5.4vmin, 32px); font-weight: 700; font-variant-numeric: tabular-nums; margin-inline-start: 4px; }
+#hud-speed { display: flex; align-items: center; gap: 8px; padding: 4px 14px; border-radius: 24px; background: rgba(12, 22, 40, .6); border: 2px solid rgba(110, 180, 255, .5);
+  box-shadow: 0 2px 10px rgba(0,0,0,.3); font-size: clamp(12px, 3.4vmin, 18px); opacity: .97; direction: rtl; text-shadow: none; }
+#hud-speed .gauge { width: clamp(22px, 6vmin, 32px); height: clamp(22px, 6vmin, 32px); flex: none; }
+#hud-speed b { font-size: clamp(20px, 5.4vmin, 32px); font-weight: 700; font-variant-numeric: tabular-nums; margin-inline-start: 2px; }
 #hud-progress { position: absolute; top: calc(22px + var(--safe-t)); left: 50%; width: min(46vw, 420px); height: 6px;
   transform: translateX(-50%); background: rgba(0,0,0,.4); border-radius: 6px; direction: ltr; }
 #hud-dots i { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; border: 2px solid rgba(0,0,0,.55); box-sizing: border-box; }
@@ -183,7 +185,7 @@ button.big.alt { font-size: clamp(15px, 4.4vmin, 22px); padding: 8px 22px; backg
 #menu-online { gap: 10px; margin-top: 8px; }
 
 /* ---- track map (V4-C): right side, under the speed, half transparent, never takes touches ---- */
-#minimap { position: absolute; top: calc(50px + var(--safe-t)); right: calc(10px + var(--safe-r)); width: clamp(96px, 32vmin, 190px); height: clamp(96px, 32vmin, 190px);
+#minimap { position: absolute; top: calc(62px + var(--safe-t)); right: calc(10px + var(--safe-r)); width: clamp(96px, 32vmin, 190px); height: clamp(96px, 32vmin, 190px);
   opacity: .62; pointer-events: none; z-index: 5; filter: drop-shadow(0 0 3px rgba(0,0,0,.35)); }
 #minimap[hidden] { display: none; }
 #ui.hud-hidden #minimap { display: none; }
@@ -198,3 +200,10 @@ button.big.alt { font-size: clamp(15px, 4.4vmin, 22px); padding: 8px 22px; backg
 .trkpick button { font: inherit; font-size: clamp(13px, 3.6vmin, 18px); padding: 7px 16px; border-radius: 12px; border: 2px solid rgba(255,255,255,.45); background: rgba(0,0,0,.25); color: #fff; touch-action: manipulation; }
 .trkpick button.on { background: #ffd23f; color: #3a2400; border-color: #ffd23f; font-weight: 700; }
 .trkpick button:disabled { opacity: .85; }
+
+/* ---- route label (V6-E): which road you are on, below the lap counter ---- */
+#hud-route { position: absolute; top: calc(44px + var(--safe-t)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 2px 12px; border-radius: 14px;
+  background: rgba(12, 22, 40, .55); border: 1.5px solid rgba(255,255,255,.28); font-weight: 700; font-size: clamp(12px, 3.3vmin, 18px); direction: rtl; white-space: nowrap; pointer-events: none; text-shadow: none; transition: background .25s, border-color .25s; }
+#hud-route.special { background: rgba(30, 90, 130, .65); border-color: rgba(92, 200, 255, .8); }
+#hud-route[hidden] { display: none; }
+#ui.hud-hidden #hud-route { display: none; }

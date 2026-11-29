@@ -90,3 +90,7 @@
 ## V6-D (29.11): crowd and car
 - Crowd = a POOL of 340 people re-used near the camera (within 230 m): denser everywhere (two rows near the start), legs added, varied heights, lighter figures; the triangle count no longer depends on how many people stand along the lap.
 - Car: rounder body panels, metallic paint, brighter tail light bar; clear-coat gloss stays on quality 3 only.
+
+## V6-E (29.11): HUD
+- Speed in a dark capsule with a gauge icon (needle follows the speed); a route label under the lap counter on the city ("כביש ראשי", "סמטה", "מסלול עילי", "מסלול עתידני", "הסוד!"), highlighted when off the main road. Map moved down a little.
+- docs/preview/v6-game-before-after.png: before / after screenshots from the real game.
