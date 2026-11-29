@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { createRng } from '../sim/rng.js';
 import { applySurface } from './textures.js';
 import { createCrowd } from './Crowd.js';
+import { createCitySky, CITY_SUN_DIR } from './CitySky.js';
 
 // The city at sunset: facades with real window grids, shops on the ground floor, roof props, a dark ground and a low sun.
 // Everything is merged into a handful of meshes (one per material), so a whole city costs ~8 draw calls.
@@ -10,16 +11,6 @@ const canvasTex = (w, h, draw, repeat = true) => {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c); if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 };
-
-function sunSprite() {
-  const t = canvasTex(256, 256, (g) => {
-    const grad = g.createRadialGradient(128, 128, 0, 128, 128, 128);
-    grad.addColorStop(0, 'rgba(255,245,215,1)'); grad.addColorStop(0.18, 'rgba(255,214,150,1)'); grad.addColorStop(0.24, 'rgba(255,160,90,.55)');
-    grad.addColorStop(0.55, 'rgba(255,110,70,.2)'); grad.addColorStop(1, 'rgba(255,90,60,0)'); g.fillStyle = grad; g.fillRect(0, 0, 256, 256);
-  }, false);
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, fog: false, toneMapped: false }));
-  s.scale.set(520, 520, 1); s.renderOrder = -1; return s;
-}
 
 /** One facade tile = 2 window columns x 2 floors (8 m x 7 m), repeated by real metres. */
 function facade(kind, rnd) {
@@ -117,16 +108,15 @@ export function buildCityEnvironment(track, scene) {
   group.add(buildings);
 
   const crowd = createCrowd(track); group.add(crowd.group);
-  const sunDir = new THREE.Vector3(-0.75, 0.1, -0.65).normalize();
-  const sun = sunSprite(); group.add(sun);
+  const sky = createCitySky(); group.add(sky.mesh);
   scene.add(group);
 
   return {
-    group, terrain: null, sunDir, buildings: count,
-    update(camera, t = 0) { sun.position.copy(camera.position).addScaledVector(sunDir, 1500); crowd.update(camera, t); },
+    group, terrain: null, sunDir: CITY_SUN_DIR, buildings: count, sky,
+    update(camera, t = 0) { sky.update(camera, t); crowd.update(camera, t); },
     setDetail(f) { crowd.setDetail(f * 1); },           // the city itself is a few merged meshes; the crowd thins out with the quality level
     crowd,
-    applySurfaces() { /* the city keeps its own colours */ },
+    applySurfaces(tex, flags) { sky.setClouds(flags?.clouds !== false); },       // the city keeps its own colours; the clouds follow the quality level
     stats: { buildings: count, crowd: crowd.count },
   };
 }

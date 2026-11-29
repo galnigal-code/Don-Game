@@ -73,3 +73,7 @@
 ## V5 fixes 3 (28.11)
 - Boxes: a car that already holds an item no longer eats a box (it stayed "wasted": ~12 of 42 boxes per race); reach 2.0 x 2.3 m (the cube is 1.5 m + car half width).
 - Flares: thin flame sticks behind the barrier, never at branch mouths (red spheres looked like obstacles). Mines get a white pole with a red flag so they read as danger from far away.
+
+## V6-A (29.11): sky and light
+- `render/CitySky.js`: a sky dome (warm gradient, lit clouds, low sun ~15 deg up, left of the road ahead). The sun is part of the sky only: no additive sprite, nothing over the road. Clouds off on quality 0.
+- City theme: solid warm background (the dome draws the sky), exposure 1.0, per-theme reflection map for the cars.

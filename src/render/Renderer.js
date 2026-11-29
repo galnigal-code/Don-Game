@@ -31,7 +31,7 @@ function citySkyTexture() {
 /** Look of each track: sky, fog, lights. `lit` = intensities when real shadows are on (less flat fill, more sun). */
 const THEMES = {
   desert: { sky: skyTexture, fog: HORIZON, hemi: [0xcfe6ff, 0xc9a36b], sunColor: 0xffc88a, sunDir: [-50, 40, -84], hemiI: 1.3, sunI: 2.4, hemiLit: 0.95, sunLit: 3.2 },
-  city: { sky: citySkyTexture, fog: 0xe9906a, hemi: [0xffd2b0, 0x4a3a58], sunColor: 0xffa060, sunDir: [-60, 50, -55], hemiI: 1.15, sunI: 1.9, hemiLit: 0.85, sunLit: 2.6 },
+  city: { sky: citySkyTexture, solidBackground: 0xee9a66, fog: 0xee9a66, hemi: [0xffd9bc, 0x4a3a58], sunColor: 0xffa468, sunDir: [-62, 27, -55], hemiI: 1.15, sunI: 1.9, hemiLit: 0.85, sunLit: 2.6, envSun: [-62, 27, -55], exposure: 1.0 },
 };
 
 export function createRenderer(canvas) {
@@ -56,18 +56,21 @@ export function createRenderer(canvas) {
   scene.add(sun);
 
   /* Reflections: a physical sky is rendered once into a small cube map that the glossy car paint and glass reflect. */
-  let envMap = null;
+  const envMaps = {};
   const setReflections = (on) => {
+    const key = theme === THEMES.city ? 'city' : 'desert';
+    let envMap = envMaps[key] || null;
     if (on && !envMap) {
       try {
         const sky = new Sky(); sky.scale.setScalar(10000);
         const u = sky.material.uniforms;
         u.turbidity.value = 6; u.rayleigh.value = 1.6; u.mieCoefficient.value = 0.006; u.mieDirectionalG.value = 0.85;
-        u.sunPosition.value.set(-50, 20, -84).normalize();
+        u.sunPosition.value.set(...(theme.envSun || [-50, 20, -84])).normalize();
         const skyScene = new THREE.Scene(); skyScene.add(sky);
         const pm = new THREE.PMREMGenerator(renderer);
         envMap = pm.fromScene(skyScene, 0, 1, 20000).texture;
         pm.dispose(); sky.geometry.dispose(); sky.material.dispose();
+        envMaps[key] = envMap;
       } catch { envMap = null; }                        // no reflections is fine
     }
     return on ? envMap : null;     // NOT scene.environment: that would make every terrain pixel sample it too (very slow). Only the cars use it.
@@ -84,7 +87,8 @@ export function createRenderer(canvas) {
   const skyCache = {};
   const setTheme = (style) => {
     theme = THEMES[style] || THEMES.desert;
-    scene.background = skyCache[style] ||= theme.sky();
+    scene.background = theme.solidBackground != null ? new THREE.Color(theme.solidBackground) : (skyCache[style] ||= theme.sky());       // the city draws its own sky dome
+    renderer.toneMappingExposure = theme.exposure ?? 1.1;
     scene.fog.color.setHex(theme.fog);
     hemi.color.setHex(theme.hemi[0]); hemi.groundColor.setHex(theme.hemi[1]); sun.color.setHex(theme.sunColor);
     sun.position.set(...theme.sunDir); sunOffset.set(...theme.sunDir).normalize().multiplyScalar(70);
