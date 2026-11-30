@@ -3,8 +3,8 @@ import { CONFIG } from '../config.js';
 // HUD: position, timer, speed, progress dots, turbo + item buttons, countdown, spectate panel, results.
 // Turbo is physically on the LEFT, item on the RIGHT (also in RTL layout).
 const hex = (c) => '#' + c.toString(16).padStart(6, '0');
-const ICON = { mine: '💣', missile: '🚀', oil: '🛢️', gun: '🔫', shield: '🛡️', barrel: '🧱' };
-const ICON_LIST = Object.values(ICON);
+const ICON = { lightning: '⚡', ice: '❄️', missile: '🚀', gun: '🔫', shield: '🛡️', oil: '🛢️', rocket: '☄️', bowling: '🎳', ink: '🦑', mine: '💣', barrel: '🧱' };
+const ICON_LIST = ['⚡', '❄️', '🚀', '🔫', '🛡️', '🛢️', '☄️', '🎳', '🦑'];
 const fmt = (t) => { const m = Math.floor(t / 60); const s = t - m * 60; return `${m}:${s < 10 ? '0' : ''}${s.toFixed(1)}`; };
 
 export function createHud(root, { onRestart, onRecalibrate, onSkip }) {

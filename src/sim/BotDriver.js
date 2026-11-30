@@ -183,21 +183,34 @@ export function driveItems(car, brain, world) {
   const held = world.time - brain.heldSince;
   if (held < brain.useDelay) return;
 
-  let ahead = null, behind = null;
+  let ahead = null, behind = null, anyAhead = null, anyBehind = null, near = false, inkTargets = 0;
   for (const c of world.cars) {
-    if (c === car || c.state !== 'driving' || (c.route || 0) !== (car.route || 0)) continue;
+    if (c === car || c.state !== 'driving') continue;
     const ds = c.s - car.s;
+    if (ds > 0 && (!anyAhead || ds < anyAhead.s - car.s)) anyAhead = c;
+    if (ds < 0 && (!anyBehind || -ds < car.s - anyBehind.s)) anyBehind = c;
+    if (ds > 0 && ds < 400) inkTargets++;
+    if ((c.route || 0) !== (car.route || 0)) continue;
+    if (Math.abs(ds) < 22 && Math.abs(c.d - car.d) < 22) near = true;
     if (ds > 10 && ds < 80 && (!ahead || ds < ahead.s - car.s)) ahead = c;
     if (ds < -5 && ds > -40 && (!behind || -ds < car.s - behind.s)) behind = c;
   }
   let use = false;
   switch (car.item) {
     case 'missile': use = !!ahead; break;
-    case 'gun': use = !!ahead && Math.abs(ahead.d - car.d) < 2; break;
+    case 'gun': use = !!ahead && Math.abs(ahead.d - car.d) < 2.5 && ahead.s - car.s < 60; break;
+    case 'lightning': use = !!anyAhead || (car.rank === 1 && !!anyBehind); break;
+    case 'ice': use = near; break;
+    case 'bowling': use = !!ahead && ahead.s - car.s < 70; break;
+    case 'ink': use = inkTargets > 0 && held > 0.6; break;
+    case 'rocket': {                                          // wait for a straight stretch, then fly
+      const k = Math.abs(world.track.sample(car.s + 70, S2, car.route || 0).curvature);
+      use = k < 0.004 || held > 8; break;
+    }
     case 'mine': case 'oil': case 'barrel': use = !!behind || held > 8; break;
     case 'shield': {
       if (world.roller.active && car.s - world.roller.s < 50) return;       // a shield does not stop the roller: keep it
-      const incoming = world.entities.some((e) => e.type === 'missile' && e.alive && e.ownerId !== car.id
+      const incoming = world.entities.some((e) => (e.type === 'missile' || e.type === 'cannon' || e.type === 'bowling') && e.alive && e.ownerId !== car.id
         && e.s < car.s && car.s - e.s < 60 && (e.targetId === car.id || Math.abs(e.d - car.d) < 4));
       use = incoming || held > 10;
       break;

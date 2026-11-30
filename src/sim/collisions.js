@@ -61,6 +61,8 @@ export function resolveCarCollisions(cars, ctx = {}) {
       if (!aR) apply(a, -1, ma);
       if (!bR) apply(b, +1, mb);
       a.bumpCd[b.id] = K.PAIR_COOLDOWN; b.bumpCd[a.id] = K.PAIR_COOLDOWN;
+      // a shield throws whoever touches it aside (like a billiard ball)
+      for (const [sh, other] of [[a, b], [b, a]]) if (sh.shieldT > 0 && other.shieldT <= 0 && other.owner !== 'remote') { other.vd = clamp(other.vd + (other.d >= sh.d ? 1 : -1) * 7, -K.MAX_VD, K.MAX_VD); applyHit(other, 'shove', world); }
 
       // 3. a hard hit: the lighter car (if equal: the one that was driven INTO) slides for a moment
       const strength = -vrel;

@@ -1,7 +1,7 @@
 // Compact car-state messages: a car is sent as an array of 13 small integers (about 60 bytes of JSON).
 //   [carId, timeMs, s*100, d*100, h*100, yaw*1000, speed*10, steer*100, stateCode, fxBits, hitCode, hitT*100, route]
 export const STATES = ['driving', 'falling', 'respawning', 'finished', 'eliminated'];
-export const HITS = [null, 'spin', 'launch', 'slip', 'bump', 'shove'];
+export const HITS = [null, 'spin', 'launch', 'slip', 'bump', 'shove', 'freeze', 'zap'];
 export const FX = { turbo: 1, shield: 2, invuln: 4, gunSlow: 8, pad: 16 };
 
 const r = Math.round;

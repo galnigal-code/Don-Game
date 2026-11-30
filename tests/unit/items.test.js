@@ -33,10 +33,11 @@ describe('item draw', () => {
       for (const k of ITEMS) expect(Math.abs((count[k] || 0) / N - WEIGHTS[k][rank - 1] / total)).toBeLessThan(0.02);
     }
   });
-  it('never gives the leader a missile', () => {
-    const rng = createRng(3);
-    for (let i = 0; i < 5000; i++) expect(drawItem(1, rng)).not.toBe('missile');
+  it('the leader gets the strong weapons least often, the last place most often (V7)', () => {
+    for (const k of ['lightning', 'missile', 'rocket']) expect(WEIGHTS[k][0], k).toBeLessThan(WEIGHTS[k][3]);
+    for (const k of ITEMS) expect(WEIGHTS[k].every((x) => x > 0), k).toBe(true);        // everybody can get everything
   });
+  it('mines and barrels are no longer in the boxes', () => { expect(ITEMS).not.toContain('mine'); expect(ITEMS).not.toContain('barrel'); expect(ITEMS.length).toBe(9); });
 });
 
 describe('boxes', () => {
@@ -186,11 +187,11 @@ describe('missile', () => {
 });
 
 describe('gun', () => {
-  it('fires a burst of 5 bullets that slow whoever is hit, capped at 50 %', () => {
+  it('fires a 3 s burst (60 bullets) that slows whoever is hit, capped at 50 %, then a cannon shot', () => {
     const w = world([[100, 0], [140, 0]]);
     w.cars[0].item = 'gun'; useItem(w.cars[0], w);
     let fired = 0;
-    for (let i = 0; i < 60 * 1.2; i++) { const before = w.entities.length; w.step(DT); if (w.entities.some((e) => e.type === 'bullet' && e.age <= DT * 1.5)) fired++; void before; }
+    for (let i = 0; i < 60 * 3.3; i++) { const before = w.entities.length; w.step(DT); if (w.entities.some((e) => e.type === 'bullet' && e.age <= DT * 1.5)) fired++; void before; }
     expect(w.cars[0].gunShotsLeft).toBe(0);
     expect(w.stats.uses).toBe(1);
     expect(w.cars[1].gunSlow).toBeGreaterThan(0.2);
@@ -206,7 +207,7 @@ describe('gun', () => {
 });
 
 describe('shield', () => {
-  it('blocks every hit for 6 s, then expires', () => {
+  it('blocks every hit for 8 s, then expires', () => {
     const w = world([[300, 0], [250, 0]]);
     w.cars[1].item = 'shield'; useItem(w.cars[1], w);
     w.entities.push({ id: 1, type: 'oil', s: 251, d: 0, ownerId: 0, age: 9, alive: true, travel: 0 });
@@ -215,6 +216,7 @@ describe('shield', () => {
     tick(w, I.SHIELD_TIME + 0.2);
     expect(w.cars[1].shieldT).toBe(0);
     w.cars[1].s = 251; w.cars[1].d = 0;
+    w.entities.push({ id: 2, type: 'oil', s: 251, d: 0, ownerId: 0, age: 9, alive: true, travel: 0 });
     tick(w, 0.1);
     expect(w.cars[1].hit.kind).toBe('slip');
   });

@@ -71,11 +71,22 @@ function makeMissile() {
   g.position.y = 0.9;
   const wrap = new THREE.Group(); wrap.add(g); return wrap;
 }
+function makeBowling() {
+  const g = new THREE.Group();
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(1.1, 18, 14), new THREE.MeshStandardMaterial({ color: 0x14141c, roughness: 0.18, metalness: 0.6 }));
+  ball.position.y = 1.1; g.add(ball);
+  for (const [x, y, z] of [[-0.3, 1.8, -0.55], [0.3, 1.85, -0.5], [0, 1.55, -0.85]]) { const h = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), MAT.dark); h.position.set(x, y, z); g.add(h); }
+  g.userData.ball = ball; return g;
+}
+function makeCannon() {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 10), new THREE.MeshStandardMaterial({ color: 0xff8a1a, emissive: 0xff5a00, emissiveIntensity: 1.2 }));
+  const g = new THREE.Group(); m.position.y = 0.9; g.add(m); return g;
+}
 function makeBullet() {
   const m = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 1.1), MAT.bullet);
   const g = new THREE.Group(); m.position.y = 0.9; g.add(m); return g;
 }
-const MAKERS = { mine: makeMine, rock: makeRock, oil: makeOil, barrel: makeBarrel, missile: makeMissile, bullet: makeBullet };
+const MAKERS = { mine: makeMine, rock: makeRock, oil: makeOil, barrel: makeBarrel, missile: makeMissile, bullet: makeBullet, bowling: makeBowling, cannon: makeCannon };
 
 function T_place(v, s, d, h, route = 0) { v.track.toWorld(s, d, h, v.tmp, route); }
 
@@ -128,7 +139,8 @@ export class EntityViews {
       if (!m) { m = MAKERS[e.type](); this.meshes.set(e.id, m); this.group.add(m); }
       this.place(m, e.s, e.d, 0, true, e.route || 0);
       if (e.type === 'mine') m.children[1].material.emissiveIntensity = 0.3 + 0.7 * (Math.sin(time * 12) > 0 ? 1 : 0);
-      if (e.type === 'missile') m.children[0].userData.flame.scale.setScalar(0.8 + 0.4 * Math.sin(time * 40));
+      if (e.type === 'missile') { m.children[0].userData.flame.scale.setScalar(0.8 + 0.4 * Math.sin(time * 40)); if (e.big && m.scale.x !== 1.7) m.scale.setScalar(1.7); }
+      if (e.type === 'bowling' && m.userData.ball) m.userData.ball.rotation.x = -e.age * 9;
     }
     for (const [id, m] of this.meshes) if (!seen.has(id)) { this.group.remove(m); this.meshes.delete(id); }
   }

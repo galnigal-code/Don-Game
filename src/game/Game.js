@@ -766,9 +766,9 @@ export class Game {
       v.body.rotation.x = sus.pitch;
       const steerAng = wheelSteerAngle(car.steer, car.speed / CONFIG.car.CRUISE_SPEED);
       for (const pv of v.frontPivots) pv.rotation.y = steerAng;
-      v.body.rotation.y = k === 'spin' ? p * Math.PI * 4 : k === 'slip' ? Math.sin(car.t * 9) * 0.45 : 0;
+      v.body.rotation.y = k === 'spin' || k === 'zap' ? p * Math.PI * 4 : k === 'slip' ? Math.sin(car.t * 9) * 0.45 : 0;
       if (k === 'launch') v.body.rotation.x = -p * Math.PI * 2;
-      v.body.position.y = (k === 'bump' ? Math.abs(Math.sin(p * Math.PI * 3)) * 0.45 : 0) + sus.y;
+      v.body.position.y = (k === 'bump' ? Math.abs(Math.sin(p * Math.PI * 3)) * 0.45 : 0) + (k === 'zap' ? Math.abs(Math.sin(p * Math.PI * 2)) * 1.4 : 0) + sus.y;
       v.shield.visible = car.shieldT > 0 && (car.shieldT > 1 || Math.floor(car.t * 8) % 2 === 0);
       for (const w of v.wheels) w.rotation.x -= (car.speed * dt) / 0.4;
       let visible = car.state !== 'respawning';
@@ -777,7 +777,7 @@ export class Game {
         const t = this.world.time - car.eliminatedAt, k = Math.min(1, t / CONFIG.roller.FLATTEN_TIME);
         v.root.scale.set(1 + 0.35 * k, 1 - 0.88 * k, 1 + 0.35 * k);
         visible = t < 3.5;
-      } else if (v.root.scale.y !== 1) v.root.scale.set(1, 1, 1);
+      } else { const sc = car.shrinkT > 0 ? 0.55 : car.rocketT > 0 ? 1.15 : 1; if (v.root.scale.y !== sc) v.root.scale.set(sc, sc, sc); }
       if (car.invulnT > 0) visible = visible && Math.floor(car.t * 10) % 2 === 0;
       if (car.stale) visible = visible && Math.floor(car.t * 3) % 2 === 0;       // that phone stopped sending: the car blinks until it is back
       this.updateBubble(car, v, dt);

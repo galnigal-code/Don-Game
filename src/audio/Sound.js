@@ -98,6 +98,11 @@ export class Sound {
     switch (item) {
       case 'missile': this.noise(0.7, { vol: 0.35 * vol, type: 'bandpass', from: 2500, to: 500, q: 1.2 }); this.tone(300, 0.5, { type: 'sawtooth', vol: 0.1 * vol, slideTo: 900 }); break;
       case 'gun': for (let i = 0; i < 5; i++) this.noise(0.06, { vol: 0.3 * vol, type: 'highpass', from: 3500, to: 1500, delay: i * 0.12 }); break;
+      case 'lightning': this.noise(0.5, { vol: 0.5 * vol, type: 'highpass', from: 6000, to: 800, q: 0.7 }); this.tone(90, 0.9, { type: 'sawtooth', vol: 0.3 * vol, slideTo: 30, delay: 0.1 }); break;
+      case 'ice': this.tone(1800, 0.7, { type: 'sine', vol: 0.18 * vol, slideTo: 400 }); this.noise(0.5, { vol: 0.25 * vol, type: 'highpass', from: 5000, to: 2500 }); this.tone(2400, 0.2, { type: 'triangle', vol: 0.12 * vol, delay: 0.25 }); break;
+      case 'rocket': this.noise(1.4, { vol: 0.45 * vol, type: 'bandpass', from: 400, to: 3500, q: 0.6 }); this.tone(120, 1.2, { type: 'sawtooth', vol: 0.2 * vol, slideTo: 700 }); break;
+      case 'bowling': this.noise(0.6, { vol: 0.4 * vol, type: 'lowpass', from: 500, to: 120 }); this.tone(70, 0.5, { type: 'sine', vol: 0.3 * vol, slideTo: 45 }); break;
+      case 'ink': this.noise(0.35, { vol: 0.35 * vol, type: 'bandpass', from: 900, to: 300, q: 0.9 }); this.tone(200, 0.3, { type: 'sine', vol: 0.18 * vol, slideTo: 90, delay: 0.05 }); break;
       case 'shield': this.tone(700, 0.5, { type: 'sine', vol: 0.14 * vol, slideTo: 1400 }); this.tone(1050, 0.5, { type: 'sine', vol: 0.1 * vol, slideTo: 2100, delay: 0.05 }); break;
       default: this.tone(220, 0.15, { type: 'square', vol: 0.18 * vol, slideTo: 110 }); this.noise(0.12, { vol: 0.15 * vol, from: 900, to: 200 });   // drop mine / oil / barrel
     }

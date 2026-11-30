@@ -99,3 +99,9 @@
 - Entries: windows are wider and forgiving (1.2 m grace at the line, and a late correction within 14 m after the line still enters); the car keeps its exact world position at every entry and exit (no sideways/backwards snap; max 0.26 m, was up to 2.3 m). The road centre lines enter nothing.
 - Steering: the car now answers about 2.5x faster (STEER_RATE 4.0, YAW_RETURN 5.0, same top lateral speed): a released wheel stops the sideways drift in ~0.7 s instead of >1.5 s. Walls: the car slides along a wall instead of ricocheting (yaw is damped, not reversed), 10 % slowdown (was 15 %).
 - Secret exit lands at d=3 (was the kerb), alley B window/exit adjusted so the centre lanes never enter a branch by accident.
+
+## V7-A (30.11): the nine weapons (simulation, bots, basic visuals)
+- Items: lightning, ice bomb, giant missile (3 for last place), minigun + cannon, reflecting shield, oil trail, you-are-the-missile, bowling ball, ink. Mines and barrels are no longer in the boxes.
+- Every hit: 1.5 s of effect, then 2 s of immunity (no chain-locking). No weapon eliminates or drops a car.
+- Online (rooms): only the old weapon messages cross the network; the new ones work in "race vs computer" and for local cars. V7-C makes them travel between phones (protocol is already 5).
+- V7-B: the over-the-top effects (flashes, camera shake, titles, sounds). Only icons, basic sounds and simple meshes exist so far.

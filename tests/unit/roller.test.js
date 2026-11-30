@@ -227,7 +227,7 @@ describe('whole races (40, with the player proxy)', () => {
     }
     expect(ended).toBe(40);
     expect(races1 / 40).toBeGreaterThanOrEqual(0);             // V4 (no falls, no fixed obstacles): the shelved roller rarely catches anyone now
-    expect(flattened / 40).toBeLessThanOrEqual(1.2);           // measured ~0.4 per race
-    expect(playerOut / 40).toBeLessThanOrEqual(0.2);           // measured ~5 %
+    expect(flattened / 40).toBeLessThanOrEqual(1.6);           // shelved roller; V7 weapons stun more cars, so it catches a few more (was <= 1.2)
+    expect(playerOut / 40).toBeLessThanOrEqual(0.3);           // shelved roller (was <= 0.2, V7 weapons slow the player more)
   }, 60000);
 });

@@ -11,7 +11,7 @@ export function createCar({ id = 0, name = 'Player', color = 0xd0201c, isPlayer 
     s, d, h: 0, vy: 0, yaw: 0, speed: 0, steer: 0,
     input: { steer: 0, turbo: false, item: false },
     prevTurboInput: false, turbosLeft: C.TURBO_MAX, turboRecharge: 0, turboT: 0, boostT: 0, rank: 0, vd: 0, bumpCd: {},
-    padT: 0, item: null, rouletteT: 0, prevItemInput: false, gunShotsLeft: 0, gunCooldown: 0, shieldT: 0,
+    padT: 0, rocketT: 0, shrinkT: 0, inkT: 0, oilTrailT: 0, oilDropT: 0, item: null, rouletteT: 0, prevItemInput: false, gunShotsLeft: 0, gunCooldown: 0, shieldT: 0,
     hit: { kind: null, t: 0 }, gunSlow: 0,
     state: 'driving', // driving | falling | respawning | finished | eliminated (flattened by the roller)
     fallT: 0, respawnT: 0, invulnT: 0, lastCheckpointS: 0, stuckT: 0, wallCooldown: 0,
@@ -41,7 +41,7 @@ export function activateTurbo(car) {
 function respawn(car) {
   car.s = car.lastCheckpointS; car.d = 0; car.yaw = 0; car.h = 0; car.vy = 0; car.route = 0;
   car.speed = C.CRUISE_SPEED * 0.5; car.steer = 0; car.vd = 0; car.bumpCd = {};
-  car.hit.kind = null; car.hit.t = 0; car.gunShotsLeft = 0;
+  car.hit.kind = null; car.hit.t = 0; car.gunShotsLeft = 0; car.rocketT = 0; car.shrinkT = 0; car.inkT = 0; car.oilTrailT = 0;
   car.state = 'driving'; car.invulnT = C.INVULN_AFTER_RESPAWN;
   car.stuckT = 0; car.wallCooldown = 0; car.respawns++; car.justRespawned = true;
 }
@@ -85,6 +85,8 @@ export function stepCar(car, dt, track) {
   for (const k in car.bumpCd) if ((car.bumpCd[k] -= dt) <= 0) delete car.bumpCd[k];
   car.rouletteT = Math.max(0, car.rouletteT - dt);
   car.shieldT = Math.max(0, car.shieldT - dt);
+  car.rocketT = Math.max(0, car.rocketT - dt); car.shrinkT = Math.max(0, car.shrinkT - dt); car.inkT = Math.max(0, car.inkT - dt);
+  if (car.rocketT > 0) car.invulnT = Math.max(car.invulnT, 0.2);
   car.invulnT = Math.max(0, car.invulnT - dt);
   car.wallCooldown = Math.max(0, car.wallCooldown - dt);
   car.gunSlow = Math.max(0, car.gunSlow - CONFIG.items.GUN_SLOW_DECAY * dt);
@@ -116,15 +118,18 @@ export function stepCar(car, dt, track) {
   if (car.hit.kind) target *= C.HIT_SPEED_MULT[car.hit.kind];
   target *= 1 - car.gunSlow;
   if (input.speedMult) target *= input.speedMult;
-  const accel = car.padT > 0 ? CONFIG.pads.ACCEL : car.turboT > 0 ? C.TURBO_ACCEL : C.ACCEL;
+  if (car.rocketT > 0) target *= CONFIG.items.ROCKET_MULT;          // you are the missile
+  if (car.shrinkT > 0) target *= CONFIG.items.ZAP_SHRINK_SPEED;      // shrunk by lightning
+  if (car.inkT > 0 && !car.isPlayer) target *= CONFIG.items.INK_SLOW;
+  const accel = car.rocketT > 0 ? CONFIG.items.ROCKET_ACCEL : car.padT > 0 ? CONFIG.pads.ACCEL : car.turboT > 0 ? C.TURBO_ACCEL : C.ACCEL;
   car.speed += clamp(target - car.speed, -(car.hit.kind ? C.HIT_DECEL : C.DECEL) * dt, accel * dt);
 
   // steering
-  const raw = finished ? clamp(-car.d * 0.2 - car.yaw * 2, -1, 1) : clamp(input.steer || 0, -1, 1);
+  const raw = finished || car.rocketT > 0 ? clamp(-car.d * 0.2 - car.yaw * 2, -1, 1) : clamp(input.steer || 0, -1, 1);       // a rocket flies down the middle by itself
   car.steer += (raw - car.steer) * Math.min(1, dt * C.STEER_SMOOTH);
   let se = car.steer;
   if (car.hit.kind === 'slip') se = se * 0.3 + Math.sin(car.t * 9) * 0.6;
-  if (car.hit.kind === 'spin') se = 0;
+  if (car.hit.kind === 'spin' || car.hit.kind === 'freeze' || car.hit.kind === 'zap') se = 0;
   if (car.hit.kind === 'shove') se = se * 0.5 + Math.sin(car.t * 11) * 0.35;
 
   let ds, dd;
@@ -135,7 +140,7 @@ export function stepCar(car, dt, track) {
     car.yaw = clamp(car.yaw, -C.MAX_YAW, C.MAX_YAW);
     ds = car.speed * Math.cos(car.yaw) * dt;
     // centrifugal push towards the outside of the bend (right turn => curvature > 0 => push left)
-    dd = car.speed * Math.sin(car.yaw) * dt - sm.curvature * car.speed * car.speed * C.DRIFT_K * dt;
+    dd = car.speed * Math.sin(car.yaw) * dt - sm.curvature * car.speed * car.speed * C.DRIFT_K * (car.rocketT > 0 ? CONFIG.items.ROCKET_DRIFT : 1) * dt;      // a rocket holds its line through the bends
   } else {
     ds = car.speed * Math.cos(car.yaw) * dt;
     dd = car.speed * Math.sin(car.yaw) * dt;

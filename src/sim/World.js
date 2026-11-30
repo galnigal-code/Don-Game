@@ -7,7 +7,7 @@ import { resolveCarCollisions } from './collisions.js';
 import { computeRanks } from './race.js';
 import { createRoller, stepRoller, placeAheadOfRoller } from './roller.js';
 import { generateBoxes } from './boxLayout.js';
-import { useItem, stepGun, stepBoxes } from './items.js';
+import { useItem, stepGun, stepTrail, stepBoxes, applyHit } from './items.js';
 import { stepEntities } from './entities.js';
 
 import { BOT_NAMES, BOT_COLORS } from './botNames.js';
@@ -26,6 +26,20 @@ function shuffle(arr, rng) {
  * myCarId: the car this phone drives. hostsBots: this phone runs the bots (the room host). Every other car is `owner: 'remote'`:
  * the simulation does not step it, the game feeds it from the network.
  */
+/** A car that is a rocket ("you are the missile") throws everybody it touches into the air. */
+function stepRockets(world) {
+  const I = CONFIG.items;
+  for (const r of world.cars) {
+    if (!(r.rocketT > 0) || r.state !== 'driving') continue;
+    for (const c of world.cars) {
+      if (c === r || c.state !== 'driving' || (c.route || 0) !== (r.route || 0)) continue;
+      const ds = (c.s - r.s) / 4.2, dd = (c.d - r.d) / 2.4;
+      if (ds * ds + dd * dd >= 1) continue;
+      if (applyHit(c, 'launch', world, { vy: I.BLAST_VY })) world.events.push({ type: 'explosion', s: c.s, d: c.d, kind: 'rocket', big: true, route: c.route || 0 });
+    }
+  }
+}
+
 export function createWorld({ track, seed = 1, bots = 3, roller = CONFIG.roller.ENABLED, roster = null, myCarId = 0, hostsBots = true } = {}) {
   const rng = createRng(seed);
   const slots = shuffle(GRID.slice(), rng);
@@ -136,7 +150,7 @@ export function createWorld({ track, seed = 1, bots = 3, roller = CONFIG.roller.
         if (want && !car.prevItemInput) useItem(car, world);
         car.prevItemInput = want;
       }
-      for (const car of cars) stepGun(car, world, dt);        // other phones' guns fire here too (their burst is announced, the bullets are simulated everywhere)
+      for (const car of cars) { stepGun(car, world, dt); stepTrail(car, world, dt); }        // other phones' guns fire here too (their burst is announced, the bullets are simulated everywhere)
       for (const car of cars) {
         if (car.owner === 'remote') continue;
         stepCar(car, dt, track);
@@ -150,6 +164,7 @@ export function createWorld({ track, seed = 1, bots = 3, roller = CONFIG.roller.
       for (const car of cars) if (car.owner !== 'remote' && car.justRespawned) { car.justRespawned = false; placeAheadOfRoller(world, car); }
       stepRoller(world, dt);
       stepEntities(world, dt);
+      stepRockets(world);
       stepBoxes(world, dt);
       resolveCarCollisions(cars, { world });
       world.ranked = computeRanks(cars);
