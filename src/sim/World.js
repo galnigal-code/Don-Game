@@ -7,7 +7,7 @@ import { resolveCarCollisions } from './collisions.js';
 import { computeRanks } from './race.js';
 import { createRoller, stepRoller, placeAheadOfRoller } from './roller.js';
 import { generateBoxes } from './boxLayout.js';
-import { useItem, stepGun, stepTrail, stepBoxes, applyHit } from './items.js';
+import { useItem, stepGun, stepTrail, stepBoxes, applyHit, applyInk } from './items.js';
 import { stepEntities } from './entities.js';
 
 import { BOT_NAMES, BOT_COLORS } from './botNames.js';
@@ -90,9 +90,42 @@ export function createWorld({ track, seed = 1, bots = 3, roller = CONFIG.roller.
       if (!owner || owner.owner !== 'remote' || world.entities.some((e) => e.id === m.id)) return false;
       const age = Math.max(0, Math.min(1, raceTime - (m.rt ?? raceTime)));
       const e = { id: m.id, type: m.k, ownerId: m.c, age, alive: true, travel: 0, s: m.s, d: m.d, route: m.r || 0 };
-      if (m.k === 'missile') { e.targetId = m.tg >= 0 ? m.tg : null; e.s += CONFIG.items.MISSILE_SPEED * age; e.travel = CONFIG.items.MISSILE_SPEED * age; }
+      if (m.k === 'missile') { e.targetId = m.tg >= 0 ? m.tg : null; e.big = true; e.s += CONFIG.items.MISSILE_SPEED * age; e.travel = CONFIG.items.MISSILE_SPEED * age; }
+      if (m.k === 'bowling') { e.vd = m.vd || 0; e.hits = 0; e.s += CONFIG.items.BOWLING_SPEED * age; e.travel = CONFIG.items.BOWLING_SPEED * age; }
       world.entities.push(e);
       return true;
+    },
+    /**
+     * A weapon another phone fired that has no entity: lightning (a car is the target), ice bomb and ink (everybody near / ahead), an oil trail,
+     * a reflected weapon sent back (`hit`). Effects are applied to the cars THIS phone owns; the events (bolt, ring ...) are created everywhere.
+     */
+    remoteWeapon(m) {
+      const from = cars.find((c) => c.id === m.c);
+      if (!from || from.owner !== 'remote') return false;
+      const I = CONFIG.items;
+      switch (m.k) {
+        case 'trail': from.oilTrailT = I.OIL_TRAIL_TIME; from.oilDropT = 0; return true;
+        case 'lightning': {
+          const t = cars.find((c) => c.id === m.tg); if (!t) return false;
+          world.events.push({ type: 'lightning', carId: from.id, to: t.id }); applyHit(t, 'zap', world, { ownerId: from.id }); return true;
+        }
+        case 'ice':
+          world.events.push({ type: 'ice', carId: from.id, s: from.s, d: from.d, route: from.route || 0 });
+          for (const c of cars) if (c !== from && c.owner !== 'remote' && c.state === 'driving' && (c.route || 0) === (from.route || 0) && Math.abs(c.s - from.s) < I.ICE_RADIUS && Math.abs(c.d - from.d) < I.ICE_RADIUS) applyHit(c, 'freeze', world, { ownerId: from.id });
+          return true;
+        case 'ink': {
+          let n = 0;
+          for (const c of cars) if (c !== from && c.s > from.s && c.s - from.s < I.INK_RANGE) { n++; applyInk(c, world, from.id); }
+          world.events.push({ type: 'inkdone', carId: from.id, n }); return true;
+        }
+        case 'hit': {      // a shield on another phone sent this weapon back: it lands on our car (and cannot bounce again)
+          const t = cars.find((c) => c.id === m.tc && c.owner !== 'remote'); if (!t) return false;
+          world.events.push({ type: 'reflect', carId: from.id, to: t.id, kind: m.kind });
+          if (m.kind === 'ink') applyInk(t, world, null, true); else applyHit(t, m.kind, world, { reflected: true });
+          return true;
+        }
+        default: return false;
+      }
     },
     /** Another phone says this entity hit one of its cars: remove it here too. */
     killEntity(id) {

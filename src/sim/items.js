@@ -33,7 +33,11 @@ export function applyHit(car, kind, world, opts = {}) {
   if (car.shieldT > 0) {
     world.events.push({ type: 'shield', carId: car.id });
     const shooter = !opts.reflected && opts.ownerId != null && opts.ownerId !== car.id ? world.cars.find((c) => c.id === opts.ownerId) : null;
-    if (shooter) { world.events.push({ type: 'reflect', carId: car.id, to: shooter.id, kind }); applyHit(shooter, kind, world, { reflected: true, vy: opts.vy }); }
+    if (shooter) {
+      world.events.push({ type: 'reflect', carId: car.id, to: shooter.id, kind });
+      if (shooter.owner === 'remote') { if (world.online) world.netOut?.push({ k: 'hit', c: car.id, tc: shooter.id, kind }); }      // the phone that owns the shooter applies it
+      else applyHit(shooter, kind, world, { reflected: true, vy: opts.vy });
+    }
     return 'shield';
   }
   car.hit.kind = kind;
@@ -46,12 +50,16 @@ export function applyHit(car, kind, world, opts = {}) {
 }
 
 /** Ink on a car's screen (and a slightly worse driver, if it is a bot). A shield sends it back to the shooter. */
-function applyInk(car, world, ownerId, reflected = false) {
+export function applyInk(car, world, ownerId, reflected = false) {
   if (car.owner === 'remote' || car.state === 'finished' || car.state === 'eliminated') return false;
   if (car.shieldT > 0) {
     world.events.push({ type: 'shield', carId: car.id });
     const shooter = !reflected && ownerId != null && ownerId !== car.id ? world.cars.find((c) => c.id === ownerId) : null;
-    if (shooter) { world.events.push({ type: 'reflect', carId: car.id, to: shooter.id, kind: 'ink' }); applyInk(shooter, world, null, true); }
+    if (shooter) {
+      world.events.push({ type: 'reflect', carId: car.id, to: shooter.id, kind: 'ink' });
+      if (shooter.owner === 'remote') { if (world.online) world.netOut?.push({ k: 'hit', c: car.id, tc: shooter.id, kind: 'ink' }); }
+      else applyInk(shooter, world, null, true);
+    }
     return false;
   }
   car.inkT = CONFIG.items.INK_TIME; world.events.push({ type: 'ink', carId: car.id, by: ownerId ?? null });
@@ -75,7 +83,7 @@ function nearestBehind(car, cars) {
   return best;
 }
 
-const NET_KINDS = new Set(['mine', 'oil', 'barrel', 'missile', 'gun']);      // what the room server understands today (V7-C adds the rest)
+const ENTITY_KINDS = new Set(['mine', 'barrel', 'missile', 'bowling']);      // items that travel as an entity with an id
 
 /** Use the held item (needs the roulette to be over). */
 export function useItem(car, world) {
@@ -90,7 +98,7 @@ export function useItem(car, world) {
       spawn({ ...base, type: it, s: car.s - I.DROP_BEHIND, d: car.d });
       break;
     case 'oil':                                    // a long trail: the oil is dropped behind the car for a few seconds (see stepTrail)
-      car.oilTrailT = I.OIL_TRAIL_TIME; car.oilDropT = 0;
+      car.oilTrailT = I.OIL_TRAIL_TIME; car.oilDropT = 0; world.netOut?.push({ k: 'trail', c: car.id });       // every phone drops the oil behind that car
       break;
     case 'missile': {                              // a giant missile; the car in last place fires three, one at each car ahead
       const ahead = world.cars.filter((c) => c !== car && c.state === 'driving' && c.s > car.s && (c.route || 0) === (car.route || 0)).sort((a, b) => a.s - b.s);
@@ -104,11 +112,11 @@ export function useItem(car, world) {
     case 'shield': car.shieldT = I.SHIELD_TIME; break;
     case 'lightning': {                            // the nearest car AHEAD (the leader hits the one behind), from the sky: any route
       const t = nearestAhead(car, world.cars, true) || nearestBehind(car, world.cars);
-      if (t) { world.events.push({ type: 'lightning', carId: car.id, to: t.id }); applyHit(t, 'zap', world, { ownerId: car.id }); }
+      if (t) { world.events.push({ type: 'lightning', carId: car.id, to: t.id }); world.netOut?.push({ k: 'lightning', c: car.id, tg: t.id }); applyHit(t, 'zap', world, { ownerId: car.id }); }
       break;
     }
     case 'ice': {                                  // an ice bomb around the car: everybody within 25 m freezes
-      world.events.push({ type: 'ice', carId: car.id, s: car.s, d: car.d, route: car.route || 0 });
+      world.events.push({ type: 'ice', carId: car.id, s: car.s, d: car.d, route: car.route || 0 }); world.netOut?.push({ k: 'ice', c: car.id });
       for (const c of world.cars) if (c !== car && c.state === 'driving' && (c.route || 0) === (car.route || 0) && Math.abs(c.s - car.s) < I.ICE_RADIUS && Math.abs(c.d - car.d) < I.ICE_RADIUS) applyHit(c, 'freeze', world, { ownerId: car.id });
       break;
     }
@@ -116,13 +124,13 @@ export function useItem(car, world) {
     case 'bowling': spawn({ ...base, type: 'bowling', s: car.s + 4, d: car.d, vd: (car.d > 0 ? -1 : 1) * I.BOWLING_SIDE * 0.5, hits: 0 }); break;
     case 'ink': {
       let n = 0;
-      for (const c of world.cars) if (c !== car && c.s > car.s && c.s - car.s < I.INK_RANGE && applyInk(c, world, car.id)) n++;
-      world.events.push({ type: 'inkdone', carId: car.id, n });
+      for (const c of world.cars) if (c !== car && c.s > car.s && c.s - car.s < I.INK_RANGE) { n++; applyInk(c, world, car.id); }
+      world.events.push({ type: 'inkdone', carId: car.id, n }); world.netOut?.push({ k: 'ink', c: car.id });
       break;
     }
   }
-  if (world.online && world.netOut && NET_KINDS.has(it) && it !== 'gun' && it !== 'shield' && it !== 'oil' && spawned.length) {
-    for (const e of spawned) world.netOut.push({ k: e.type, id: e.id, c: car.id, s: e.s, d: e.d, tg: e.targetId ?? -1, r: e.route || 0 });
+  if (world.online && world.netOut && spawned.length) {
+    for (const e of spawned) if (ENTITY_KINDS.has(e.type)) world.netOut.push({ k: e.type, id: e.id, c: car.id, s: e.s, d: e.d, tg: e.targetId ?? -1, r: e.route || 0, ...(e.type === 'bowling' ? { vd: e.vd } : {}) });
   }
   world.stats.uses++;
   world.events.push({ type: 'use', carId: car.id, item: it });
@@ -138,7 +146,6 @@ export function stepTrail(car, world, dt) {
   car.oilDropT = CONFIG.items.OIL_TRAIL_STEP;
   const e = { id: newEntityId(world, car), type: 'oil', ownerId: car.id, age: 0, alive: true, travel: 0, route: car.route || 0, s: car.s - CONFIG.items.DROP_BEHIND, d: car.d };
   world.entities.push(e);
-  if (world.online && world.netOut) world.netOut.push({ k: 'oil', id: e.id, c: car.id, s: e.s, d: e.d, tg: -1, r: e.route });
 }
 
 /** Guns: a 3 s burst of bullets in the direction the car is pointing, then a cannon shot. */

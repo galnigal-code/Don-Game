@@ -109,3 +109,8 @@
 ## V7-B (30.11): every weapon is seen
 - `render/WeaponFx.js`: lightning bolt from the sky with a dark cloud, ice shock wave + frost disc + ice cube around frozen cars (shatters), blast rings and debris for giant missiles/cannon, minigun barrel with muzzle flash and shells, reflect beam, oil spout, rocket flame + speed lines + wider view, ink blobs flying and splats on the victim's screen, bowling sparks, smoke trails behind missiles, a warning when a missile comes at you, comic titles, flashes, frost, camera shake, vibration and per-weapon sounds.
 - Tests: `npm run smoke:fx` (effects really appear, no console errors), `node tests/fx-shots.mjs` (contact sheets, deterministic 1/30 s frames).
+
+## V7-C (30.11): the new weapons between phones
+- Protocol 6. New item messages: lightning (target car), ice, ink, trail (oil trail), hit (a shield sends a weapon back to the phone that owns the shooter), bowling (entity with its speed). Missiles are giant everywhere. Each phone applies effects only to the cars it owns; the visuals (bolt, ice ring, ink flight, titles) are created on every phone.
+- Car state carries two more bits: rocket (the flame, the scale and the throw-into-the-air work on the other phones too) and shrink.
+- Tests: `tests/unit/netWeapons.test.js` (two worlds exchange the real validated messages), `smoke:mp`.

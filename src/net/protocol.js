@@ -1,5 +1,5 @@
 // Wire protocol between the game (client) and the room server. JSON messages: { t: <type>, ... }.
-export const PROTOCOL_VERSION = 5;       // 2: the room has a track (V5-A); 3: cars have a route and items a route (V5-B)
+export const PROTOCOL_VERSION = 6;       // 2: the room has a track (V5-A); 3: cars have a route and items a route (V5-B)
 export const MAX_MESSAGE_BYTES = 1024;     // the biggest message is `bots` (3 cars, about 200 bytes)
 export const EMOJIS = ['😂', '🔥', '😡', '👋'];
 
@@ -7,6 +7,20 @@ import { isCarArray } from './carState.js';
 import { isTrackId } from '../sim/tracks/index.js';
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
 const str = (v, max) => typeof v === 'string' && v.length <= max;
+
+// V7: what an item message can be. Entities (mine, oil, barrel, missile, bowling) carry id and place; the instant weapons (lightning, ice, ink)
+// just say who used them; gun / trail announce a burst / an oil trail that every phone simulates from the car; 'hit' sends a reflected weapon back.
+const ITEM_KINDS = ['mine', 'oil', 'barrel', 'missile', 'gun', 'bowling', 'lightning', 'ice', 'ink', 'trail', 'hit'];
+const HIT_KINDS = ['spin', 'launch', 'slip', 'bump', 'shove', 'freeze', 'zap', 'ink'];
+function itemFields(m) {
+  switch (m.k) {
+    case 'gun': case 'trail': case 'ice': case 'ink': return true;
+    case 'lightning': return Number.isInteger(m.tg);
+    case 'hit': return Number.isInteger(m.tc) && HIT_KINDS.includes(m.kind);
+    case 'bowling': return str(m.id, 16) && num(m.s) && num(m.d) && num(m.vd) && Number.isInteger(m.tg);
+    default: return str(m.id, 16) && num(m.s) && num(m.d) && Number.isInteger(m.tg);
+  }
+}
 
 /** Client -> server messages the room accepts, with their field checks. */
 const CLIENT = {
@@ -18,7 +32,7 @@ const CLIENT = {
   emoji: (m) => EMOJIS.includes(m.e),
   st: (m) => isCarArray(m.a),
   bots: (m) => Array.isArray(m.a) && m.a.length >= 1 && m.a.length <= 5 && m.a.every(isCarArray),
-  item: (m) => ['mine', 'oil', 'barrel', 'missile', 'gun'].includes(m.k) && Number.isInteger(m.c) && (m.k === 'gun' || (str(m.id, 16) && num(m.s) && num(m.d) && Number.isInteger(m.tg))) && (m.rt === undefined || num(m.rt)),
+  item: (m) => ITEM_KINDS.includes(m.k) && Number.isInteger(m.c) && itemFields(m) && (m.rt === undefined || num(m.rt)),
   ehit: (m) => str(m.e, 16) && m.e.length > 0,
   box_take: (m) => Number.isInteger(m.b) && Number.isInteger(m.c),
   track: (m) => isTrackId(m.id),

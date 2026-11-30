@@ -313,7 +313,7 @@ export class Game {
         this.lastResults = m; this.hud.hideResult(); this.hud.reset(); this.sound.stopMusic();
         this.showLobby(); this.screens.setStartLabel('אישור');
         break;
-      case 'item': if (this.world?.online) { if (m.k === 'gun') { this.world.remoteGun(m.c); this.netStats.itemsIn++; } else if (this.world.spawnRemoteItem(m, this.world.time)) this.netStats.itemsIn++; } break;
+      case 'item': if (this.world?.online) { if (m.k === 'gun') { this.world.remoteGun(m.c); this.netStats.itemsIn++; } else if (['trail', 'lightning', 'ice', 'ink', 'hit'].includes(m.k)) { if (this.world.remoteWeapon(m)) this.netStats.itemsIn++; } else if (this.world.spawnRemoteItem(m, this.world.time)) this.netStats.itemsIn++; } break;
       case 'ehit': if (this.world?.online && this.world.killEntity(m.e)) this.netStats.ehitIn++; break;
       case 'box': {
         const w = this.world; if (!w?.online) break;
@@ -504,7 +504,7 @@ export class Game {
       if (!sm) continue;
       car.s = sm.s; car.d = sm.d; car.h = sm.h; car.yaw = sm.yaw; car.speed = sm.speed; car.steer = sm.steer; car.state = sm.state;
       car.hit.kind = sm.hitKind; car.hit.t = sm.hitT; car.vd = 0; car.vy = 0; car.stale = sm.stale; car.route = sm.route || 0;
-      car.turboT = sm.fx & FX.turbo ? 1 : 0; car.shieldT = sm.fx & FX.shield ? 1 : 0; car.invulnT = sm.fx & FX.invuln ? 1 : 0; car.padT = sm.fx & FX.pad ? 1 : 0;
+      car.turboT = sm.fx & FX.turbo ? 1 : 0; car.shieldT = sm.fx & FX.shield ? 1 : 0; car.invulnT = sm.fx & FX.invuln ? 1 : 0; car.padT = sm.fx & FX.pad ? 1 : 0; car.rocketT = sm.fx & FX.rocket ? 1 : 0; car.shrinkT = sm.fx & FX.shrink ? 1 : 0;
       if (sm.state === 'finished' && car.finishTime == null) { car.finishTime = sm.t; w.finishOrder.push(car); car.place = w.finishOrder.length; }
     }
   }
