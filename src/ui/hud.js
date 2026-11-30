@@ -3,8 +3,10 @@ import { CONFIG } from '../config.js';
 // HUD: position, timer, speed, progress dots, turbo + item buttons, countdown, spectate panel, results.
 // Turbo is physically on the LEFT, item on the RIGHT (also in RTL layout).
 const hex = (c) => '#' + c.toString(16).padStart(6, '0');
-const ICON = { lightning: '⚡', ice: '❄️', missile: '🚀', gun: '🔫', shield: '🛡️', oil: '🛢️', rocket: '☄️', bowling: '🎳', ink: '🦑', mine: '💣', barrel: '🧱' };
-const ICON_LIST = ['⚡', '❄️', '🚀', '🔫', '🛡️', '🛢️', '☄️', '🎳', '🦑'];
+const ICON = { lightning: '⚡', ice: '🧊', missile: '🚀', gun: '🔫', shield: '🛡️', oil: '💦', rocket: '☄️', bowling: '🎳', ink: '🦑' };
+// the name under the icon: nobody has to guess what the weapon is (the old and the new ones used similar pictures)
+const NAME = { lightning: 'ברק', ice: 'קרח', missile: 'טיל ענק', gun: 'מיניגן', shield: 'מגן מחזיר', oil: 'שביל שמן', rocket: 'אתה הטיל!', bowling: 'באולינג', ink: 'דיו' };
+const ICON_LIST = Object.values(ICON);
 const fmt = (t) => { const m = Math.floor(t / 60); const s = t - m * 60; return `${m}:${s < 10 ? '0' : ''}${s.toFixed(1)}`; };
 
 export function createHud(root, { onRestart, onRecalibrate, onSkip }) {
@@ -17,7 +19,7 @@ export function createHud(root, { onRestart, onRecalibrate, onSkip }) {
     </div>
     <div id="hud-progress"><div id="hud-dots"></div></div>
     <button id="btn-turbo" class="gbtn" aria-label="טורבו"><span id="turbo-ring"></span><span class="ico">🔥</span><span id="turbo-count">2</span></button>
-    <button id="btn-item" class="gbtn" aria-label="פריט" disabled><span class="ico" id="item-ico">🎁</span></button>
+    <button id="btn-item" class="gbtn" aria-label="פריט" disabled><span class="ico" id="item-ico">🎁</span><span id="item-name"></span></button>
     <div id="countdown" hidden></div>
     <div id="spectate" hidden>
       <div id="spectate-banner"></div>
@@ -111,6 +113,7 @@ export function createHud(root, { onRestart, onRecalibrate, onSkip }) {
     if (car.rouletteT > 0) { icon = ICON_LIST[Math.floor(performance.now() / 90) % ICON_LIST.length]; rolling = true; }
     else if (car.item) { icon = ICON[car.item]; usable = car.state === 'driving'; }
     set('ico', $('item-ico'), icon);
+    set('inm', $('item-name'), !rolling && car.item ? (NAME[car.item] || '') : '');
     if (item.disabled === usable) item.disabled = !usable;
     item.classList.toggle('rolling', rolling);
     item.classList.toggle('ready', usable);

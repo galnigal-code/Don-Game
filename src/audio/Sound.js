@@ -104,7 +104,7 @@ export class Sound {
       case 'bowling': this.noise(0.6, { vol: 0.4 * vol, type: 'lowpass', from: 500, to: 120 }); this.tone(70, 0.5, { type: 'sine', vol: 0.3 * vol, slideTo: 45 }); break;
       case 'ink': this.noise(0.35, { vol: 0.35 * vol, type: 'bandpass', from: 900, to: 300, q: 0.9 }); this.tone(200, 0.3, { type: 'sine', vol: 0.18 * vol, slideTo: 90, delay: 0.05 }); break;
       case 'shield': this.tone(700, 0.5, { type: 'sine', vol: 0.14 * vol, slideTo: 1400 }); this.tone(1050, 0.5, { type: 'sine', vol: 0.1 * vol, slideTo: 2100, delay: 0.05 }); break;
-      default: this.tone(220, 0.15, { type: 'square', vol: 0.18 * vol, slideTo: 110 }); this.noise(0.12, { vol: 0.15 * vol, from: 900, to: 200 });   // drop mine / oil / barrel
+      default: this.tone(220, 0.15, { type: 'square', vol: 0.18 * vol, slideTo: 110 }); this.noise(0.12, { vol: 0.15 * vol, from: 900, to: 200 });   // oil and anything else
     }
   }
   explosion(vol = 1) { this.noise(0.8, { vol: 0.6 * vol, from: 1800, to: 80 }); this.tone(110, 0.5, { type: 'sine', vol: 0.4 * vol, slideTo: 35 }); }
