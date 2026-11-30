@@ -68,7 +68,7 @@ export function stepEntities(world, dt) {
         e.alive = false; break;
       }
       if (e.type === 'bowling') {
-        if (applyHit(car, 'spin', world, { ownerId: e.ownerId })) { world.events.push({ type: 'strike', s: e.s, d: e.d, route: e.route || 0 }); if (++e.hits >= I.BOWLING_HITS) e.alive = false; }
+        if (applyHit(car, 'spin', world, { ownerId: e.ownerId })) { world.events.push({ type: 'strike', carId: car.id, s: e.s, d: e.d, route: e.route || 0 }); if (++e.hits >= I.BOWLING_HITS) e.alive = false; }
         continue;
       }
       const kind = e.type === 'mine' ? 'spin' : e.type === 'barrel' ? 'bump' : 'launch';

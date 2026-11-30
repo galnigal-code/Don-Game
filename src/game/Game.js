@@ -29,6 +29,8 @@ import { TouchSteerTemp } from '../input/TouchSteerTemp.js';
 import { TiltInput } from '../input/TiltInput.js';
 import { createScreens } from '../ui/screens.js';
 import { createHud } from '../ui/hud.js';
+import { useItem } from '../sim/items.js';
+import { createWeaponFx } from '../render/WeaponFx.js';
 import { createDebugOverlay } from '../debug/DebugOverlay.js';
 import { Sound } from '../audio/Sound.js';
 import { BUILD_ID, BUILD_LABEL, isOutdated, fetchPublished } from '../version.js';
@@ -91,6 +93,7 @@ export class Game {
     this.uiRoot = uiRoot;
     this.minimap = createMinimap(uiRoot, this.track);
     this.sound = new Sound();
+    this.fx = createWeaponFx(this);          // V7-B: every weapon is seen (titles, flashes, bolts, ice, ink ...)
     const mute = document.createElement('button');
     mute.id = 'btn-mute'; mute.setAttribute('aria-label', 'השתק');
     const paintMute = () => { mute.textContent = this.sound.muted ? '🔇' : '🔊'; };
@@ -396,6 +399,7 @@ export class Game {
     for (const v of this.views) { this.scene.remove(v.root); this.scene.remove(v.blob); }
     const seed = this.net && this.raceSeed ? this.raceSeed : (this.fixedSeed ?? ((Math.random() * 1e9) | 0));
     const online = !!(this.net && this.roomRoster);
+    this.fx?.reset();            // no weapon overlay from the previous race
     this.world = createWorld({ track: this.track, seed, ...(online ? { roster: this.roomRoster, myCarId: this.myCarId, hostsBots: this.hostsBots } : {}), roller: this.params.has('roller') ? this.params.get('roller') === '1' : CONFIG.roller.ENABLED });   // shelved: ?roller=1 brings it back (tests)
     this.autoBrain = createBrain(createRng(seed + 1000), this.track);   // used by ?autopilot=1
     this.remotes = new Map();
@@ -435,8 +439,8 @@ export class Game {
 
   frame(now) {
     requestAnimationFrame(this.frame);
-    const dt = Math.min((now - this.last) / 1000, 0.25);
-    this.last = now;
+    const dt = this.frozenDt ?? Math.min((now - this.last) / 1000, 0.25);      // frozenDt: tests/fx-shots.mjs steps the game in fixed 1/30 s frames
+    this.last = now; this.frames = (this.frames || 0) + 1;
     if (!this.paused) {
       if (this.state === 'countdown') this.updateCountdown(dt);
       if (this.net && this.world.online && !this.spectating && (this.state === 'racing' || this.state === 'spectate')) this.sendNetState(dt);
@@ -674,12 +678,16 @@ export class Game {
   }
 
   /** Turn simulation events into visual effects (and camera shake for the player). */
+  /** Test/debug hook (tests/fx-shots.mjs): the car with this index uses `item` right now. */
+  debugUse(item, carIndex = 0, rank = 3) { const c = this.world.cars[carIndex]; c.item = item; c.rank = rank; c.rouletteT = 0; return useItem(c, this.world); }
+
   handleEvents(target) {
     const evs = this.world.events;
     if (this.skipping) { evs.length = 0; return; }
     const T = this.track, p = this.world.player, tmp = this.tmpWorld;
     const dist = (s) => Math.abs(s - target.s);
     for (const e of evs) {
+      this.fx.handle(e, p);
       if (e.type === 'roller-start') {
         this.showToast('⚠️ המכבש יצא לדרך! אל תעצרו', 2600);
         this.sound.warn(); this.rig.shake(0.2); navigator.vibrate?.([80, 60, 80]);
@@ -809,11 +817,12 @@ export class Game {
     const cw = this.carWorld[w.cars.indexOf(target)];
     this.tmpPos.set(cw.x, cw.y, cw.z);
     if (player.wallHit) { if (target === player) { this.rig.shake(0.12); this.sound.bump(); } player.wallHit = false; }
-    this.rig.update(dt, this.tmpPos, cw.heading, target.turboT > 0 || target.padT > 0);
+    this.rig.update(dt, this.tmpPos, cw.heading, target.turboT > 0 || target.padT > 0 || target.rocketT > 0);
 
     this.handleEvents(target);
     this.entityViews.update(performance.now() / 1000, w);
     this.effects.update(dt);
+    this.fx.update(dt, player, this.camera);
     this.frameSounds(player, target);
     this.particles.update(dt, this.camera, this.renderer.domElement.height);
     const lap = this.track.lapAt(player.s);

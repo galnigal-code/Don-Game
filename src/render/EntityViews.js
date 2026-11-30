@@ -83,7 +83,7 @@ function makeCannon() {
   const g = new THREE.Group(); m.position.y = 0.9; g.add(m); return g;
 }
 function makeBullet() {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 1.1), MAT.bullet);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 3.4), MAT.bullet);
   const g = new THREE.Group(); m.position.y = 0.9; g.add(m); return g;
 }
 const MAKERS = { mine: makeMine, rock: makeRock, oil: makeOil, barrel: makeBarrel, missile: makeMissile, bullet: makeBullet, bowling: makeBowling, cannon: makeCannon };

@@ -107,6 +107,18 @@ export class Sound {
       default: this.tone(220, 0.15, { type: 'square', vol: 0.18 * vol, slideTo: 110 }); this.noise(0.12, { vol: 0.15 * vol, from: 900, to: 200 });   // oil and anything else
     }
   }
+  /** What it sounds like when a weapon lands on somebody (V7-B). */
+  impact(kind, vol = 1) {
+    switch (kind) {
+      case 'zap': this.noise(0.12, { vol: 0.6 * vol, type: 'highpass', from: 8000, to: 3000 }); this.tone(60, 0.9, { type: 'sawtooth', vol: 0.45 * vol, slideTo: 25, delay: 0.05 }); this.noise(0.8, { vol: 0.35 * vol, from: 900, to: 60, delay: 0.08 }); break;
+      case 'freeze': this.noise(0.5, { vol: 0.3 * vol, type: 'highpass', from: 6000, to: 3000 }); this.tone(2200, 0.25, { type: 'triangle', vol: 0.14 * vol, slideTo: 900 }); break;
+      case 'shatter': for (let i = 0; i < 6; i++) this.tone(1800 + i * 330, 0.12, { type: 'triangle', vol: 0.12 * vol, delay: i * 0.025, slideTo: 700 }); this.noise(0.3, { vol: 0.3 * vol, type: 'highpass', from: 7000, to: 2500 }); break;
+      case 'boom': this.noise(1.0, { vol: 0.75 * vol, from: 2200, to: 60 }); this.tone(80, 0.8, { type: 'sine', vol: 0.55 * vol, slideTo: 28 }); break;
+      case 'strike': this.tone(110, 0.25, { type: 'square', vol: 0.3 * vol, slideTo: 60 }); for (let i = 0; i < 5; i++) this.tone(900 + i * 140, 0.05, { type: 'square', vol: 0.12 * vol, delay: 0.04 + i * 0.03 }); break;
+      case 'ink': this.noise(0.4, { vol: 0.4 * vol, type: 'bandpass', from: 1200, to: 300, q: 0.8 }); this.tone(160, 0.35, { type: 'sine', vol: 0.25 * vol, slideTo: 70, delay: 0.05 }); break;
+      default: this.hit();
+    }
+  }
   explosion(vol = 1) { this.noise(0.8, { vol: 0.6 * vol, from: 1800, to: 80 }); this.tone(110, 0.5, { type: 'sine', vol: 0.4 * vol, slideTo: 35 }); }
   hit() { this.tone(160, 0.35, { type: 'sawtooth', vol: 0.22, slideTo: 60 }); this.noise(0.25, { vol: 0.3, from: 1200, to: 150 }); }
   shieldBlock() { this.tone(1200, 0.18, { type: 'sine', vol: 0.18, slideTo: 1800 }); }

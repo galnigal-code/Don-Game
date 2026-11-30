@@ -209,3 +209,34 @@ button.big.alt { font-size: clamp(15px, 4.4vmin, 22px); padding: 8px 22px; backg
 #hud-route.special { background: rgba(30, 90, 130, .65); border-color: rgba(92, 200, 255, .8); }
 #hud-route[hidden] { display: none; }
 #ui.hud-hidden #hud-route { display: none; }
+
+/* ---- weapon effects (V7-B): everything is on top of the game, never takes touches ---- */
+#fx-layer { position: absolute; inset: 0; pointer-events: none; z-index: 7; overflow: hidden; }
+#fx-layer > * { position: absolute; pointer-events: none; }
+#fx-flash { inset: 0; opacity: 0; }
+#fx-flash.go { animation: fxflash 300ms ease-out; }
+@keyframes fxflash { 0% { opacity: .95; } 100% { opacity: 0; } }
+#fx-frost { inset: 0; opacity: 0; transition: opacity .25s; background: radial-gradient(ellipse at center, rgba(190, 240, 255, 0) 38%, rgba(190, 240, 255, .55) 78%, rgba(235, 252, 255, .88) 100%); box-shadow: inset 0 0 90px 30px rgba(210, 245, 255, .55); }
+#fx-frost.on { opacity: 1; }
+#fx-speed { inset: 0; opacity: 0; transition: opacity .3s; background:
+  repeating-linear-gradient(90deg, rgba(255,255,255,.0) 0 7%, rgba(255,255,255,.28) 7.3% 7.6%, rgba(255,255,255,0) 8% 14%);
+  -webkit-mask-image: radial-gradient(ellipse at center, transparent 40%, #000 90%); mask-image: radial-gradient(ellipse at center, transparent 40%, #000 90%); animation: fxspeed .25s linear infinite; }
+#fx-speed.on { opacity: 1; }
+@keyframes fxspeed { 0% { background-position: 0 0; } 100% { background-position: 60px 0; } }
+#fx-ink { inset: 0; }
+#fx-ink i { position: absolute; border-radius: 50% 46% 52% 48% / 55% 50% 48% 52%; background: radial-gradient(circle at 40% 35%, rgba(40, 14, 58, .86), rgba(14, 6, 24, .9)); opacity: 0; transform: scale(.2); }
+#fx-ink.go i { animation: fxink 3s ease-out forwards; }
+@keyframes fxink { 0% { opacity: 0; transform: scale(.2); } 8% { opacity: .9; transform: scale(1.1); } 70% { opacity: .62; transform: scale(1) translateY(6vmin); } 100% { opacity: 0; transform: scale(1) translateY(16vmin); } }
+#fx-title { left: 50%; top: 17%; transform: translateX(-50%); font-size: clamp(34px, 11vmin, 84px); font-weight: 900; font-style: italic; white-space: nowrap; opacity: 0;
+  -webkit-text-stroke: 1.5px #000; text-shadow: 0 0 6px #000, 0 4px 0 rgba(0,0,0,.65), 0 0 24px currentColor; direction: rtl; }
+#fx-title.go { animation: fxtitle .95s cubic-bezier(.2, 1.6, .4, 1) forwards; }
+@keyframes fxtitle { 0% { opacity: 0; transform: translateX(-50%) scale(.3) rotate(-8deg); } 18% { opacity: 1; transform: translateX(-50%) scale(1.18) rotate(-3deg); } 30% { transform: translateX(-50%) scale(1) rotate(-3deg); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateX(-50%) scale(1.05) rotate(-3deg) translateY(-2vmin); } }
+#fx-note { left: 50%; top: 31%; transform: translateX(-50%); font-size: clamp(14px, 4vmin, 24px); font-weight: 700; padding: 2px 14px; border-radius: 14px; background: rgba(12, 22, 40, .6); opacity: 0; white-space: nowrap; direction: rtl; }
+#fx-note.go { animation: fxnote 1.6s ease-out forwards; }
+@keyframes fxnote { 0% { opacity: 0; } 10% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
+#fx-warn { left: 50%; bottom: calc(26% + var(--safe-b)); transform: translateX(-50%); font-size: clamp(16px, 4.6vmin, 30px); font-weight: 900; color: #fff; padding: 3px 16px; border-radius: 16px;
+  background: rgba(200, 20, 20, .78); border: 2px solid #ffd0d0; white-space: nowrap; direction: rtl; animation: fxwarn .35s ease-in-out infinite alternate; }
+#fx-warn[hidden] { display: none; }
+@keyframes fxwarn { 0% { opacity: .55; transform: translateX(-50%) scale(.96); } 100% { opacity: 1; transform: translateX(-50%) scale(1.05); } }
+#ui.hud-hidden #fx-layer { display: none; }
+@media (prefers-reduced-motion: reduce) { #fx-speed { animation: none; } #fx-warn { animation: none; } }

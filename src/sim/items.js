@@ -54,7 +54,7 @@ function applyInk(car, world, ownerId, reflected = false) {
     if (shooter) { world.events.push({ type: 'reflect', carId: car.id, to: shooter.id, kind: 'ink' }); applyInk(shooter, world, null, true); }
     return false;
   }
-  car.inkT = CONFIG.items.INK_TIME; world.events.push({ type: 'ink', carId: car.id });
+  car.inkT = CONFIG.items.INK_TIME; world.events.push({ type: 'ink', carId: car.id, by: ownerId ?? null });
   return true;
 }
 
@@ -114,9 +114,12 @@ export function useItem(car, world) {
     }
     case 'rocket': car.rocketT = I.ROCKET_TIME; car.invulnT = Math.max(car.invulnT, I.ROCKET_TIME); break;      // you are the missile
     case 'bowling': spawn({ ...base, type: 'bowling', s: car.s + 4, d: car.d, vd: (car.d > 0 ? -1 : 1) * I.BOWLING_SIDE * 0.5, hits: 0 }); break;
-    case 'ink':
-      for (const c of world.cars) if (c !== car && c.s > car.s && c.s - car.s < I.INK_RANGE) applyInk(c, world, car.id);
+    case 'ink': {
+      let n = 0;
+      for (const c of world.cars) if (c !== car && c.s > car.s && c.s - car.s < I.INK_RANGE && applyInk(c, world, car.id)) n++;
+      world.events.push({ type: 'inkdone', carId: car.id, n });
       break;
+    }
   }
   if (world.online && world.netOut && NET_KINDS.has(it) && it !== 'gun' && it !== 'shield' && it !== 'oil' && spawned.length) {
     for (const e of spawned) world.netOut.push({ k: e.type, id: e.id, c: car.id, s: e.s, d: e.d, tg: e.targetId ?? -1, r: e.route || 0 });
