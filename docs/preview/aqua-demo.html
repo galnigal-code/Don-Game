@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>מסלול האקווריום – הדמיה</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #021a2a; overflow: hidden; font-family: system-ui, 'Segoe UI', sans-serif; color: #fff; }
+  canvas { display: block; }
+  #ui { position: fixed; inset: 0; pointer-events: none; }
+  .pill { position: absolute; padding: 6px 14px; border-radius: 20px; background: rgba(4, 30, 52, .62); border: 1.5px solid rgba(120, 220, 255, .55); font-weight: 700; }
+  #title { top: 12px; right: 14px; font-size: 18px; }
+  #cap { bottom: 14px; left: 50%; transform: translateX(-50%); font-size: 16px; white-space: nowrap; }
+  #btns { position: absolute; top: 12px; left: 14px; display: flex; gap: 8px; pointer-events: auto; flex-wrap: wrap; max-width: 60vw; }
+  #btns button { font: inherit; font-size: 14px; font-weight: 700; color: #fff; background: rgba(4, 30, 52, .7); border: 1.5px solid rgba(120, 220, 255, .6); border-radius: 16px; padding: 6px 12px; cursor: pointer; }
+  #btns button.on { background: rgba(40, 140, 190, .85); }
+</style>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/" } }</script>
+</head>
+<body>
+<div id="ui">
+  <div class="pill" id="title">🐠 מסלול האקווריום · הדמיה</div>
+  <div id="btns">
+    <button id="b-music">🎵 מוזיקה</button>
+    <button data-view="0">במנהרת הזכוכית</button>
+    <button data-view="1">קיצור: מערת האלמוגים</button>
+    <button data-view="2">קיצור: הספינה הטבועה</button>
+    <button data-view="3">הדלת הסודית</button>
+    <button data-view="4">מפה</button>
+    <button data-view="5">טיסה על המסלול</button>
+  </div>
+  <div class="pill" id="cap"></div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const W = innerWidth, H = innerHeight;
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(W, H); renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15; renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const WATER = new THREE.Color(0x0a4f6e);
+scene.background = WATER; scene.fog = new THREE.FogExp2(0x0b5674, 0.0085);
+const camera = new THREE.PerspectiveCamera(62, W / H, 0.1, 900);
+let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+const canvasTex = (w, h, draw, rep = [1, 1]) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); t.anisotropy = 8; return t; };
+
+/* ---------------- light: sun from the surface, blue ambient ---------------- */
+scene.add(new THREE.HemisphereLight(0x9fe6ff, 0x0a2a3a, 1.6));
+const sun = new THREE.DirectionalLight(0xcff6ff, 1.6); sun.position.set(40, 120, 30); scene.add(sun);
+
+/* ---------------- the track: a closed loop on the sea floor ---------------- */
+const P = [[0, 0], [120, -20], [210, 40], [230, 150], [170, 240], [60, 260], [-40, 220], [-90, 130], [-70, 40]].map(([x, z]) => new THREE.Vector3(x, 0, z));
+const loop = new THREE.CatmullRomCurve3(P, true, 'centripetal');
+const LOOP_LEN = loop.getLength();
+// shortcut 1 (coral cave): cuts the corner between ~0.18 and ~0.36 of the lap; shortcut 2 (sunken ship) between ~0.62 and ~0.8
+const fromLoop = (u) => loop.getPointAt(((u % 1) + 1) % 1);
+const shortcut = (u0, u1, bend) => { const a = fromLoop(u0), b = fromLoop(u1), m = a.clone().lerp(b, 0.5); const inward = new THREE.Vector3(80, 0, 130).sub(m).setY(0).normalize().multiplyScalar(bend);
+  return new THREE.CatmullRomCurve3([a, a.clone().lerp(b, 0.25).add(inward.clone().multiplyScalar(0.7)), m.clone().add(inward), a.clone().lerp(b, 0.75).add(inward.clone().multiplyScalar(0.7)), b], false, 'centripetal'); };
+const cave = shortcut(0.17, 0.37, 55), ship = shortcut(0.6, 0.8, 60);
+
+const frameAt = (curve, u, out = {}) => { const p = curve.getPointAt(u), t = curve.getTangentAt(u); out.p = p; out.t = t; out.r = new THREE.Vector3(-t.z, 0, t.x).normalize(); return out; };
+
+// road ribbon along a curve
+function ribbon(curve, half, mat, n = 400, y = 0.05) {
+  const pos = [], uv = [], idx = [];
+  const len = curve.getLength();
+  for (let i = 0; i <= n; i++) { const f = frameAt(curve, i / n); for (const s of [-1, 1]) { pos.push(f.p.x + f.r.x * s * half, f.p.y + y, f.p.z + f.r.z * s * half); uv.push(s < 0 ? 0 : 1, (i / n) * len / 8); } if (i) { const k = i * 2; idx.push(k - 2, k - 1, k, k - 1, k + 1, k); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, mat); scene.add(m); return m;
+}
+// glass half-tube along a curve (the tunnel)
+function glassTube(curve, R, mat, n = 300, from = 0, to = 1, seg = 22) {
+  const pos = [], idx = []; let rows = 0;
+  for (let i = 0; i <= n; i++) {
+    const u = from + (to - from) * (i / n), f = frameAt(curve, u);
+    for (let j = 0; j <= seg; j++) { const a = Math.PI * (j / seg); pos.push(f.p.x + f.r.x * Math.cos(a) * R, f.p.y + Math.sin(a) * R * 0.78, f.p.z + f.r.z * Math.cos(a) * R); }
+    if (i) for (let j = 0; j < seg; j++) { const a = (i - 1) * (seg + 1) + j, b = i * (seg + 1) + j; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+    rows++;
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, mat); scene.add(m); return m;
+}
+
+// sea floor sand with caustics
+const causticTex = canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#c9b98e'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(255, 255, 235, .55)'; g.lineWidth = 2.2;
+  for (let k = 0; k < 70; k++) { const x = rnd() * w, y = rnd() * h, r = 8 + rnd() * 22; g.beginPath(); for (let a = 0; a <= 6.3; a += 0.5) { const rr = r * (0.7 + rnd() * 0.5); g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.closePath(); g.stroke(); }
+  for (let i = 0; i < 1800; i++) { g.fillStyle = `rgba(${150 + rnd() * 60},${130 + rnd() * 50},${90 + rnd() * 40},.35)`; g.fillRect(rnd() * w, rnd() * h, 2, 2); }
+}, [60, 60]);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600, 80, 80), new THREE.MeshStandardMaterial({ map: causticTex, roughness: 0.95 }));
+{ const p = floor.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); p.setZ(i, Math.sin(x * 0.02) * 1.5 + Math.cos(y * 0.025) * 1.2 - 0.6); } floor.geometry.computeVertexNormals(); }
+floor.rotation.x = -Math.PI / 2; floor.position.y = -2.9; scene.add(floor);
+
+// road: pale stone with glowing blue lane lines
+const roadTex = canvasTex(128, 256, (g, w, h) => { g.fillStyle = '#3d5a6a'; g.fillRect(0, 0, w, h); for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(255,255,255,${rnd() * 0.07})`; g.fillRect(rnd() * w, rnd() * h, 2, 2); }
+  g.fillStyle = '#7ff3ff'; g.fillRect(4, 0, 5, h); g.fillRect(w - 9, 0, 5, h); g.fillRect(w / 2 - 2, 0, 4, h * 0.55); }, [1, 1]);
+const roadMat = new THREE.MeshStandardMaterial({ map: roadTex, emissive: 0x2ac8ff, emissiveMap: roadTex, emissiveIntensity: 0.35, roughness: 0.35, metalness: 0.2 });
+ribbon(loop, 8, roadMat, 900);
+const caveRoad = new THREE.MeshStandardMaterial({ map: roadTex, color: 0xffc8e8, emissive: 0xff7ad6, emissiveMap: roadTex, emissiveIntensity: 0.45, roughness: 0.4 });
+ribbon(cave, 5.5, caveRoad, 200); ribbon(ship, 5.5, new THREE.MeshStandardMaterial({ map: canvasTex(64, 256, (g, w, h) => { g.fillStyle = '#6b4a2e'; g.fillRect(0, 0, w, h); g.fillStyle = '#4a3220'; for (let y = 0; y < h; y += 16) g.fillRect(0, y, w, 2); for (let x = 0; x < w; x += 16) g.fillRect(x, 0, 1, h); }), roughness: 0.9 }), 200);
+
+// the glass tunnel (most of the loop), ribs every 9 m
+const glassMat = new THREE.MeshPhysicalMaterial({ color: 0xbff4ff, transparent: true, opacity: 0.16, roughness: 0.05, metalness: 0, side: THREE.DoubleSide, depthWrite: false, clearcoat: 1, envMapIntensity: 1 });
+const tunnelSpans = [[0.0, 0.16], [0.39, 0.58], [0.82, 1.0]];
+for (const [a, b] of tunnelSpans) glassTube(loop, 10, glassMat, 260, a, b);
+const ribMat = new THREE.MeshStandardMaterial({ color: 0xd9f6ff, metalness: 0.8, roughness: 0.25, emissive: 0x58d8ff, emissiveIntensity: 0.6 });
+const ribG = new THREE.TorusGeometry(10, 0.22, 6, 26, Math.PI); ribG.scale(1, 0.78, 1);
+{ const n = Math.floor(LOOP_LEN / 9), rib = new THREE.InstancedMesh(ribG, ribMat, n), M = new THREE.Matrix4(); let k = 0;
+  for (let i = 0; i < n; i++) { const u = i / n; if (!tunnelSpans.some(([a, b]) => u >= a && u <= b)) continue; const f = frameAt(loop, u); const m = new THREE.Matrix4().lookAt(new THREE.Vector3(), f.t, new THREE.Vector3(0, 1, 0)); M.copy(m).setPosition(f.p.x, 0.05, f.p.z); rib.setMatrixAt(k++, M); }
+  rib.count = k; scene.add(rib); }
+
+/* ---------------- shortcut 1: the coral cave (glowing coral arches) ---------------- */
+const coralCols = [0xff5fa2, 0xff9a3c, 0xb46bff, 0x3cf0c8, 0xffe35f];
+{ const n = 18; for (let i = 0; i < n; i++) {
+  const u = 0.06 + 0.88 * (i / (n - 1)), f = frameAt(cave, u), col = coralCols[i % coralCols.length];
+  const arch = new THREE.Mesh(new THREE.TorusGeometry(7.5, 0.9 + rnd() * 0.6, 8, 22, Math.PI), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.35, roughness: 0.6, flatShading: true }));
+  arch.position.set(f.p.x, 0, f.p.z); arch.lookAt(f.p.x + f.t.x, 0, f.p.z + f.t.z); scene.add(arch);
+  for (const s of [-1, 1]) for (let k = 0; k < 3; k++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.5 + rnd(), 2 + rnd() * 4, 6), new THREE.MeshStandardMaterial({ color: coralCols[(i + k) % 5], emissive: coralCols[(i + k) % 5], emissiveIntensity: 0.7, flatShading: true }));
+    c.position.set(f.p.x + f.r.x * s * (8 + rnd() * 5), 1.2, f.p.z + f.r.z * s * (8 + rnd() * 5)); scene.add(c); }
+} }
+
+/* ---------------- shortcut 2: through the sunken pirate ship ---------------- */
+{ const f = frameAt(ship, 0.5), g = new THREE.Group(); g.position.set(f.p.x, 0, f.p.z); g.lookAt(f.p.x + f.t.x, 0, f.p.z + f.t.z); scene.add(g);
+  const wood = new THREE.MeshStandardMaterial({ color: 0x8a5a34, emissive: 0x3a2412, emissiveIntensity: 0.8, roughness: 0.95, side: THREE.DoubleSide, map: canvasTex(128, 64, (c, w, h) => { c.fillStyle = '#6a4428'; c.fillRect(0, 0, w, h); c.fillStyle = '#3e2715'; for (let y = 0; y < h; y += 8) c.fillRect(0, y, w, 1.5); c.fillStyle = 'rgba(90,150,110,.4)'; for (let i = 0; i < 160; i++) c.fillRect(rnd() * w, rnd() * h, 3, 2); }, [6, 3]) });
+  // the hull: a broken barrel of planks the road runs through, open at the top (light pours in)
+  const hull = new THREE.Mesh(new THREE.CylinderGeometry(10, 10, 44, 24, 1, true, Math.PI * 0.62, Math.PI * 1.55), wood); hull.rotation.x = Math.PI / 2; hull.rotation.y = 0.22; hull.position.y = 3; g.add(hull);
+  for (let z = -20; z <= 20; z += 5) { const rib = new THREE.Mesh(new THREE.TorusGeometry(10.3, 0.45, 6, 24, Math.PI * 1.5), wood); rib.rotation.z = Math.PI * 0.7; rib.position.set(0, 3, z); g.add(rib); }
+  const bow = new THREE.Mesh(new THREE.ConeGeometry(10, 16, 24, 1, true, 0, Math.PI * 1.4), wood); bow.rotation.x = -Math.PI / 2; bow.position.set(0, 3, 30); bow.rotation.y = 0.3; g.add(bow);
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.8, 32, 8), wood); mast.position.set(9, 16, -4); mast.rotation.z = -0.55; g.add(mast);
+  const sail = new THREE.Mesh(new THREE.PlaneGeometry(13, 9, 8, 4), new THREE.MeshStandardMaterial({ color: 0xd8d0b8, side: THREE.DoubleSide, transparent: true, opacity: 0.75 })); sail.position.set(16, 24, -4); sail.rotation.set(0.1, Math.PI / 2, -0.55); g.add(sail);
+  const flag = new THREE.Mesh(new THREE.PlaneGeometry(3, 2), new THREE.MeshStandardMaterial({ color: 0x111111, side: THREE.DoubleSide })); flag.position.set(17.5, 30, -4); flag.rotation.z = -0.55; g.add(flag);
+  // lanterns inside the hull + a glowing treasure chest
+  for (let z = -18; z <= 18; z += 7) for (const x of [-7, 7]) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2, 0.8) })); l.position.set(x, 7, z); g.add(l); }
+  const chest = new THREE.Mesh(new THREE.BoxGeometry(3, 2, 2), new THREE.MeshStandardMaterial({ color: 0xc49a3a, emissive: 0xffc83a, emissiveIntensity: 0.9, metalness: 0.6 })); chest.position.set(-15, 1, 6); g.add(chest);
+  for (let i = 0; i < 14; i++) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.12, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.5, 1.9, 0.4) })); c.position.set(-15 + (rnd() - 0.5) * 6, 0.2, 6 + (rnd() - 0.5) * 6); c.rotation.x = rnd(); g.add(c); }
+}
+
+/* ---------------- the secret door: a sunken temple, half hidden by kelp ---------------- */
+const doorAt = frameAt(loop, 0.47);
+{ const stone = new THREE.MeshStandardMaterial({ color: 0x7d8a86, roughness: 0.95, map: canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#7d8a86'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(40,50,48,.6)'; g.lineWidth = 2; for (let y = 0; y < h; y += 21) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); for (let x = (y / 21) % 2 ? 0 : 20; x < w; x += 40) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 21); g.stroke(); } } g.fillStyle = 'rgba(60,120,80,.4)'; for (let i = 0; i < 200; i++) g.fillRect(rnd() * w, rnd() * h, 3, 3); }, [3, 2]) });
+  const base = doorAt.p.clone().add(doorAt.r.clone().multiplyScalar(-22));
+  const temple = new THREE.Group(); temple.position.copy(base); temple.lookAt(base.clone().add(doorAt.r)); scene.add(temple);
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(26, 16, 10), stone); wall.position.set(0, 8, -2); temple.add(wall);
+  for (const x of [-11, -5, 5, 11]) { const col = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.2, 18, 10), stone); col.position.set(x, 9, 4); temple.add(col); }
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(17, 7, 4), stone); roof.rotation.y = Math.PI / 4; roof.scale.set(1, 1, 0.5); roof.position.set(0, 20, 1); temple.add(roof);
+  const door = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 7.5), new THREE.MeshBasicMaterial({ color: 0x02080c })); door.position.set(0, 3.75, 3.05); temple.add(door);
+  const glyph = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.09, 6, 40, Math.PI), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 2.2, 1.8) })); glyph.position.set(0, 4.6, 3.1); temple.add(glyph);
+  for (const x of [-2.9, 2.9]) { const side = new THREE.Mesh(new THREE.BoxGeometry(0.08, 7.5, 0.08), glyph.material); side.position.set(x, 3.75, 3.1); temple.add(side); }
+  // a broken pillar and fallen stones
+  const fallen = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.1, 12, 10), stone); fallen.rotation.z = Math.PI / 2.3; fallen.position.set(14, 2, 8); temple.add(fallen);
+}
+
+/* ---------------- kelp forests (sway) ---------------- */
+const kelpG = new THREE.PlaneGeometry(1.1, 1, 1, 10); kelpG.translate(0, 0.5, 0);
+const kelpMat = new THREE.MeshStandardMaterial({ color: 0x3f8f3a, side: THREE.DoubleSide, roughness: 0.8, emissive: 0x0c3a12, emissiveIntensity: 0.4 });
+kelpMat.onBeforeCompile = (sh) => { sh.uniforms.uT = kelpU; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+  vec4 wp = instanceMatrix * vec4(0.0,0.0,0.0,1.0); float k = position.y * position.y; transformed.x += sin(uT * 1.3 + wp.x * 0.3 + position.y * 2.5) * 0.18 * k; transformed.z += cos(uT * 1.1 + wp.z * 0.3) * 0.12 * k;`); };
+const kelpU = { value: 0 };
+{ const n = 900, kelp = new THREE.InstancedMesh(kelpG, kelpMat, n), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), V = new THREE.Vector3(); let k = 0;
+  const near = (x, z, curve, d) => { for (let i = 0; i <= 60; i++) { const p = curve.getPointAt(i / 60); if ((p.x - x) ** 2 + (p.z - z) ** 2 < d * d) return true; } return false; };
+  for (let i = 0; i < n * 3 && k < n; i++) {
+    const cluster = Math.floor(rnd() * 22), cx = -150 + ((cluster * 97) % 420), cz = -80 + ((cluster * 151) % 420), x = cx + (rnd() - 0.5) * 40, z = cz + (rnd() - 0.5) * 40;
+    if (near(x, z, loop, 13) || near(x, z, cave, 11) || near(x, z, ship, 11)) continue;
+    const h = 8 + rnd() * 18; M.compose(V.set(x, -0.5, z), Q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * 6), S.set(1, h, 1)); kelp.setMatrixAt(k++, M);
+  }
+  // a curtain of kelp in front of the secret door
+  for (let i = 0; i < 40 && k < n; i++) { const p = doorAt.p.clone().add(doorAt.r.clone().multiplyScalar(-16 - rnd() * 3)).add(doorAt.t.clone().multiplyScalar((rnd() - 0.5) * 16)); M.compose(V.set(p.x, -0.5, p.z), Q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * 6), S.set(1, 9 + rnd() * 8, 1)); kelp.setMatrixAt(k++, M); }
+  kelp.count = k; scene.add(kelp); }
+
+/* ---------------- rocks and coral along the tunnel ---------------- */
+{ const rockMat = new THREE.MeshStandardMaterial({ color: 0x5b6670, roughness: 1, flatShading: true });
+  for (let i = 0; i < 120; i++) { const u = rnd(), f = frameAt(loop, u), s = rnd() < 0.5 ? -1 : 1, d = 13 + rnd() * 30; const r = new THREE.Mesh(new THREE.DodecahedronGeometry(1.5 + rnd() * 4, 0), rockMat); r.position.set(f.p.x + f.r.x * s * d, 0.5, f.p.z + f.r.z * s * d); r.scale.y = 0.6; r.rotation.set(rnd(), rnd(), rnd()); scene.add(r);
+    if (rnd() < 0.7) { const col = coralCols[i % 5]; const c = new THREE.Mesh(new THREE.IcosahedronGeometry(1 + rnd() * 1.5, 0), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.5, flatShading: true })); c.position.set(r.position.x + 1, 2.5, r.position.z); c.scale.set(1, 1.6, 1); scene.add(c); } } }
+
+/* ---------------- glowing fish schools, jellyfish, a manta ---------------- */
+const fishG = (() => { const body = new THREE.ConeGeometry(0.32, 1.3, 6); body.rotateZ(-Math.PI / 2); const tail = new THREE.ConeGeometry(0.3, 0.5, 3); tail.rotateZ(Math.PI / 2); tail.translate(-0.85, 0, 0); return mergeGeometries([body.toNonIndexed(), tail.toNonIndexed()]); })();
+const fishCols = [0x5ff0ff, 0xffd35f, 0xff6fb5, 0x8cff7a, 0xb88cff, 0xffffff];
+const schools = [];
+for (let s = 0; s < 14; s++) { const u = s / 14 + 0.02, f = frameAt(loop, u), side = s % 2 ? 1 : -1; schools.push({ c: new THREE.Vector3(f.p.x + f.r.x * side * (16 + rnd() * 14), 6 + rnd() * 10, f.p.z + f.r.z * side * (16 + rnd() * 14)), r: 6 + rnd() * 8, sp: 0.4 + rnd() * 0.5, col: fishCols[s % fishCols.length] }); }
+const FISH_PER = 34, fish = new THREE.InstancedMesh(fishG, new THREE.MeshBasicMaterial({ color: 0xffffff }), schools.length * FISH_PER);
+const fishData = [];
+schools.forEach((sc, si) => { for (let i = 0; i < FISH_PER; i++) { fishData.push({ sc, ph: rnd() * 6.28, rr: sc.r * (0.5 + rnd() * 0.6), yy: (rnd() - 0.5) * 5, sp: sc.sp * (0.85 + rnd() * 0.3) }); fish.setColorAt(si * FISH_PER + i, new THREE.Color(sc.col).multiplyScalar(1.8)); } });
+scene.add(fish);
+const jellies = [];
+for (let i = 0; i < 16; i++) { const u = rnd(), f = frameAt(loop, u), s = rnd() < 0.5 ? -1 : 1; const g = new THREE.Group(); const bell = new THREE.Mesh(new THREE.SphereGeometry(1.4, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 0.6, 1.8), transparent: true, opacity: 0.7 }));
+  g.add(bell); for (let k = 0; k < 6; k++) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.02, 3.5, 4), bell.material); t.position.set(Math.cos(k) * 0.8, -1.8, Math.sin(k) * 0.8); g.add(t); }
+  g.position.set(f.p.x + f.r.x * s * (13 + rnd() * 20), 8 + rnd() * 16, f.p.z + f.r.z * s * (13 + rnd() * 20)); scene.add(g); jellies.push({ g, ph: rnd() * 6 }); }
+const manta = (() => { const sh = new THREE.Shape(); sh.moveTo(0, 2.5); sh.quadraticCurveTo(6, 0.6, 9, -1.5); sh.quadraticCurveTo(3, -0.6, 0, -2.5); sh.quadraticCurveTo(-3, -0.6, -9, -1.5); sh.quadraticCurveTo(-6, 0.6, 0, 2.5);
+  const m = new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshStandardMaterial({ color: 0x1a2a3a, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; const g = new THREE.Group(); g.add(m); scene.add(g); return g; })();
+
+/* ---------------- light rays from the surface, bubbles ---------------- */
+const rays = new THREE.Group(); scene.add(rays);
+const rayMat = new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+for (let i = 0; i < 40; i++) { const r = new THREE.Mesh(new THREE.CylinderGeometry(2 + rnd() * 4, 8 + rnd() * 6, 140, 12, 1, true), rayMat); r.position.set(-120 + rnd() * 420, 60, -60 + rnd() * 380); r.rotation.z = 0.25; rays.add(r); }
+const bubbleN = 500, bubbleG = new THREE.BufferGeometry(), bpos = new Float32Array(bubbleN * 3);
+for (let i = 0; i < bubbleN; i++) { bpos[i * 3] = -150 + rnd() * 450; bpos[i * 3 + 1] = rnd() * 60; bpos[i * 3 + 2] = -80 + rnd() * 400; }
+bubbleG.setAttribute('position', new THREE.BufferAttribute(bpos, 3));
+const bubbleTex = canvasTex(32, 32, (g) => { const gr = g.createRadialGradient(16, 16, 2, 16, 16, 15); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.7, 'rgba(220,250,255,.25)'); gr.addColorStop(0.9, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); });
+scene.add(new THREE.Points(bubbleG, new THREE.PointsMaterial({ map: bubbleTex, size: 0.7, transparent: true, depthWrite: false })));
+
+/* ---------------- the car (no brand) ---------------- */
+const car = new THREE.Group();
+{ const paint = new THREE.MeshPhysicalMaterial({ color: 0xffb21a, metalness: 0.4, roughness: 0.3, clearcoat: 1 }), glass = new THREE.MeshPhysicalMaterial({ color: 0x0a1622, roughness: 0.05, clearcoat: 1 });
+  const rb = (w, h, l, r, m, x, y, z) => { const o = new THREE.Mesh(new RoundedBoxGeometry(w, h, l, 4, r), m); o.position.set(x, y, z); car.add(o); };
+  rb(1.9, 0.6, 4.4, 0.25, paint, 0, 0.62, 0); rb(1.55, 0.6, 2.2, 0.28, glass, 0, 1.1, 0.25); rb(1.42, 0.1, 1.5, 0.05, paint, 0, 1.42, 0.2);
+  const tl = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.1, 0.06), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 0.2, 0.15) })); tl.position.set(0, 0.8, 2.22); car.add(tl);
+  for (const x of [-0.6, 0.6]) { const hl = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.12, 0.06), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 3, 2.6) })); hl.position.set(x, 0.7, -2.22); car.add(hl); }
+  const tyre = new THREE.MeshStandardMaterial({ color: 0x111111 }); for (const [x, z] of [[-0.95, -1.4], [0.95, -1.4], [-0.95, 1.45], [0.95, 1.45]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.3, 18), tyre); w.rotation.z = Math.PI / 2; w.position.set(x, 0.38, z); car.add(w); }
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 6), new THREE.MeshBasicMaterial({ color: 0x5ff0ff, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false })); glow.rotation.x = -Math.PI / 2; glow.position.y = 0.06; car.add(glow);
+  scene.add(car); }
+
+/* ---------------- post: bloom ---------------- */
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+composer.addPass(new UnrealBloomPass(new THREE.Vector2(W, H), 0.75, 0.6, 0.78));
+composer.addPass(new OutputPass());
+
+/* ---------------- music: a calm underwater pad (Web Audio, nothing to download) ---------------- */
+let audio = null;
+function startMusic() {
+  const ctx = new (window.AudioContext || window.webkitAudioContext)(); const master = ctx.createGain(); master.gain.value = 0.0; master.connect(ctx.destination);
+  master.gain.linearRampToValueAtTime(0.35, ctx.currentTime + 3);
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900; lp.Q.value = 0.7; lp.connect(master);
+  const lfo = ctx.createOscillator(), lfoG = ctx.createGain(); lfo.frequency.value = 0.07; lfoG.gain.value = 450; lfo.connect(lfoG); lfoG.connect(lp.frequency); lfo.start();
+  const delay = ctx.createDelay(1.5), fb = ctx.createGain(); delay.delayTime.value = 0.6; fb.gain.value = 0.45; delay.connect(fb); fb.connect(delay); delay.connect(master);
+  const chords = [[220, 277.2, 329.6, 440], [196, 246.9, 293.7, 392], [174.6, 220, 261.6, 349.2], [196, 246.9, 329.6, 392]];
+  let ci = 0;
+  const play = () => { const t = ctx.currentTime; for (const f of chords[ci]) for (const det of [-4, 4]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.value = f; o.detune.value = det; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.05, t + 2.5); g.gain.linearRampToValueAtTime(0, t + 8.5); o.connect(g); g.connect(lp); o.start(t); o.stop(t + 9); }
+    // a soft bell melody, like light on water
+    for (let k = 0; k < 3; k++) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.value = chords[ci][(k + 1) % 4] * 2; const tk = t + 1 + k * 2.2; g.gain.setValueAtTime(0, tk); g.gain.linearRampToValueAtTime(0.04, tk + 0.05); g.gain.exponentialRampToValueAtTime(0.0005, tk + 2.5); o.connect(g); g.connect(master); g.connect(delay); o.start(tk); o.stop(tk + 2.6); }
+    ci = (ci + 1) % chords.length; };
+  play(); const iv = setInterval(play, 8000);
+  audio = { ctx, stop() { clearInterval(iv); master.gain.linearRampToValueAtTime(0, ctx.currentTime + 1); setTimeout(() => ctx.close(), 1200); } };
+}
+document.getElementById('b-music').onclick = (e) => { if (audio) { audio.stop(); audio = null; e.target.classList.remove('on'); } else { startMusic(); e.target.classList.add('on'); } };
+
+/* ---------------- map markers (only in the map view) ---------------- */
+const mapMarks = new THREE.Group(); scene.add(mapMarks);
+const tubeLine = (curve, col, r) => mapMarks.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 200, r, 6, curve.closed), new THREE.MeshBasicMaterial({ color: col, fog: false })));
+tubeLine(loop, new THREE.Color(0.5, 2.2, 2.6), 2.2); tubeLine(cave, new THREE.Color(2.6, 0.6, 1.8), 2.2); tubeLine(ship, new THREE.Color(2.4, 1.6, 0.4), 2.2);
+{ const door = new THREE.Mesh(new THREE.SphereGeometry(5, 16, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 2.6, 1.2), fog: false })); const p = doorAt.p.clone().add(doorAt.r.clone().multiplyScalar(-22)); door.position.set(p.x, 6, p.z); mapMarks.add(door);
+  const st = fromLoop(0.0), flagM = new THREE.Mesh(new THREE.BoxGeometry(18, 1, 3), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false })); flagM.position.set(st.x, 6, st.z); flagM.lookAt(st.x + 1, 6, st.z); mapMarks.add(flagM); }
+
+/* ---------------- views ---------------- */
+const CAPS = ['במנהרת הזכוכית: דגים זוהרים, מדוזות וקרני אור מעל', 'קיצור 1: מערת האלמוגים הזוהרים', 'קיצור 2: דרך הספינה הטבועה', 'הדלת הסודית: מקדש טבוע, מוסתר מאחורי אצות', 'המפה: לולאה + 2 קיצורים + הדלת הסודית', 'טיסה לאורך המסלול'];
+let view = Number(new URLSearchParams(location.search).get('view') ?? 5), flyU = 0.02;
+const capEl = document.getElementById('cap');
+for (const b of document.querySelectorAll('[data-view]')) b.onclick = () => { view = Number(b.dataset.view); };
+const placeCar = (curve, u, lat = 0) => { const f = frameAt(curve, u); car.position.set(f.p.x + f.r.x * lat, 0.05, f.p.z + f.r.z * lat); car.lookAt(car.position.clone().sub(f.t)); return f; };
+const chase = (curve, u, lat = 0, back = 9, up = 3.2) => { const f = placeCar(curve, u, lat); camera.position.copy(car.position).sub(f.t.clone().multiplyScalar(back)).setY(up); camera.lookAt(car.position.clone().add(f.t.clone().multiplyScalar(12)).setY(1.2)); };
+function setView(t) {
+  capEl.textContent = CAPS[view]; rays.visible = view !== 4 && view !== 1; scene.fog.density = view === 4 ? 0.0012 : 0.0085; mapMarks.visible = view === 4;
+  if (view === 0) chase(loop, 0.07);
+  else if (view === 1) { placeCar(cave, 0.3); const f = frameAt(cave, 0.22); camera.position.set(f.p.x, 3.4, f.p.z).sub(f.t.clone().multiplyScalar(4)); const g = frameAt(cave, 0.42); camera.lookAt(g.p.x, 2, g.p.z); }
+  else if (view === 2) { const f = frameAt(ship, 0.5); placeCar(ship, 0.4); const c = frameAt(ship, 0.22); camera.position.set(c.p.x + c.r.x * 9, 9, c.p.z + c.r.z * 9); camera.lookAt(f.p.x, 3, f.p.z); }
+  else if (view === 3) { placeCar(loop, 0.45, 4); const p = doorAt.p.clone().add(doorAt.r.clone().multiplyScalar(-4)).add(doorAt.t.clone().multiplyScalar(-14)); camera.position.set(p.x, 4.5, p.z); camera.lookAt(doorAt.p.x + doorAt.r.x * -22, 4, doorAt.p.z + doorAt.r.z * -22); }
+  else if (view === 4) { placeCar(loop, 0.1); camera.position.set(75, 330, 125); camera.lookAt(75, 0, 118); }
+  else { flyU = (flyU + 0.00009 * 60 * t) % 1; chase(loop, flyU, 0, 10, 3.4); }
+}
+
+/* ---------------- loop ---------------- */
+const M4 = new THREE.Matrix4(), Q4 = new THREE.Quaternion(), V4 = new THREE.Vector3(), S4 = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0);
+let last = performance.now(), T = 0;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; T += dt;
+  kelpU.value = T;
+  fishData.forEach((f, i) => { const a = f.ph + T * f.sp, x = f.sc.c.x + Math.cos(a) * f.rr, z = f.sc.c.z + Math.sin(a) * f.rr, y = f.sc.c.y + f.yy + Math.sin(a * 2) * 0.6;
+    Q4.setFromAxisAngle(up, -a - Math.PI); M4.compose(V4.set(x, y, z), Q4, S4); fish.setMatrixAt(i, M4); });
+  fish.instanceMatrix.needsUpdate = true;
+  for (const j of jellies) { j.g.position.y += Math.sin(T * 0.8 + j.ph) * 0.01; j.g.scale.y = 1 + Math.sin(T * 2 + j.ph) * 0.12; }
+  manta.position.set(80 + Math.cos(T * 0.08) * 140, 34, 120 + Math.sin(T * 0.08) * 140); manta.rotation.y = -T * 0.08; manta.children[0].rotation.y = Math.sin(T * 1.5) * 0.15;
+  const p = bubbleG.attributes.position; for (let i = 0; i < bubbleN; i++) { let y = p.getY(i) + dt * (1.2 + (i % 7) * 0.2); if (y > 60) y = 0; p.setY(i, y); } p.needsUpdate = true;
+  causticTex.offset.set(Math.sin(T * 0.2) * 0.05, T * 0.01);
+  setView(dt);
+  composer.render();
+  window.__frames = (window.__frames || 0) + 1;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+</script>
+</body>
+</html>
