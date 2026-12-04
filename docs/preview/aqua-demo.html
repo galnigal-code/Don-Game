@@ -24,8 +24,10 @@
     <button id="b-music">🎵 מוזיקה</button>
     <button data-view="0">במנהרת הזכוכית</button>
     <button data-view="1">קיצור: מערת האלמוגים</button>
-    <button data-view="2">קיצור: הספינה הטבועה</button>
+    <button data-view="7">קיצור: הספינה</button>
+    <button data-view="2">קפיצה מעל הלוויתן</button>
     <button data-view="3">הדלת הסודית</button>
+    <button data-view="6">מחוץ לים</button>
     <button data-view="4">מפה</button>
     <button data-view="5">טיסה על המסלול</button>
   </div>
@@ -46,7 +48,7 @@ renderer.setSize(W, H); renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15; renderer.outputColorSpace = THREE.SRGBColorSpace;
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
-const WATER = new THREE.Color(0x0a4f6e);
+const WATER = new THREE.Color(0x0a4f6e), SKY = new THREE.Color(0x7cc8f2), SKY_FOG = new THREE.Color(0xa8dcf5), WATER_FOG = new THREE.Color(0x0b5674);
 scene.background = WATER; scene.fog = new THREE.FogExp2(0x0b5674, 0.0085);
 const camera = new THREE.PerspectiveCamera(62, W / H, 0.1, 900);
 let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -54,11 +56,11 @@ const canvasTex = (w, h, draw, rep = [1, 1]) => { const c = document.createEleme
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); t.anisotropy = 8; return t; };
 
 /* ---------------- light: sun from the surface, blue ambient ---------------- */
-scene.add(new THREE.HemisphereLight(0x9fe6ff, 0x0a2a3a, 1.6));
+const hemi = new THREE.HemisphereLight(0x9fe6ff, 0x0a2a3a, 1.6); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xcff6ff, 1.6); sun.position.set(40, 120, 30); scene.add(sun);
 
 /* ---------------- the track: a closed loop on the sea floor ---------------- */
-const P = [[0, 0], [120, -20], [210, 40], [230, 150], [170, 240], [60, 260], [-40, 220], [-90, 130], [-70, 40]].map(([x, z]) => new THREE.Vector3(x, 0, z));
+const P = [[0, 0, 0], [120, -20, 0], [210, 40, 10], [230, 150, 3], [170, 240, 0], [60, 260, 0], [-40, 220, 0], [-90, 130, 8], [-70, 40, 1]].map(([x, z, y]) => new THREE.Vector3(x, y, z));
 const loop = new THREE.CatmullRomCurve3(P, true, 'centripetal');
 const LOOP_LEN = loop.getLength();
 // shortcut 1 (coral cave): cuts the corner between ~0.18 and ~0.36 of the lap; shortcut 2 (sunken ship) between ~0.62 and ~0.8
@@ -66,14 +68,19 @@ const fromLoop = (u) => loop.getPointAt(((u % 1) + 1) % 1);
 const shortcut = (u0, u1, bend) => { const a = fromLoop(u0), b = fromLoop(u1), m = a.clone().lerp(b, 0.5); const inward = new THREE.Vector3(80, 0, 130).sub(m).setY(0).normalize().multiplyScalar(bend);
   return new THREE.CatmullRomCurve3([a, a.clone().lerp(b, 0.25).add(inward.clone().multiplyScalar(0.7)), m.clone().add(inward), a.clone().lerp(b, 0.75).add(inward.clone().multiplyScalar(0.7)), b], false, 'centripetal'); };
 const cave = shortcut(0.17, 0.37, 55), ship = shortcut(0.6, 0.8, 60);
+// shortcut 2: the ship, then a take-off ramp, a gap over a whale, a landing ramp
+const G0 = 0.66, G1 = 0.79, sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const D0 = 0.36, shipY = (u) => u < D0 ? 4 * sstep(0.22, D0, u) : u <= G0 ? 4 + 3.5 * (u - D0) / (G0 - D0) : u > G1 ? 6 * (1 - sstep(G1, 0.92, u)) : 0;
+const inGap = (u) => u > G0 && u < G1;
+const flightY = (u) => { const t = (u - G0) / (G1 - G0); return 7.5 + (6 - 7.5) * t + 4 * 4 * t * (1 - t) * 1.1; };
 
 const frameAt = (curve, u, out = {}) => { const p = curve.getPointAt(u), t = curve.getTangentAt(u); out.p = p; out.t = t; out.r = new THREE.Vector3(-t.z, 0, t.x).normalize(); return out; };
 
 // road ribbon along a curve
-function ribbon(curve, half, mat, n = 400, y = 0.05) {
+function ribbon(curve, half, mat, n = 400, y = 0.05, yf = () => 0, gap = () => false) {
   const pos = [], uv = [], idx = [];
   const len = curve.getLength();
-  for (let i = 0; i <= n; i++) { const f = frameAt(curve, i / n); for (const s of [-1, 1]) { pos.push(f.p.x + f.r.x * s * half, f.p.y + y, f.p.z + f.r.z * s * half); uv.push(s < 0 ? 0 : 1, (i / n) * len / 8); } if (i) { const k = i * 2; idx.push(k - 2, k - 1, k, k - 1, k + 1, k); } }
+  for (let i = 0; i <= n; i++) { const f = frameAt(curve, i / n); for (const s of [-1, 1]) { pos.push(f.p.x + f.r.x * s * half, f.p.y + y + yf(i / n), f.p.z + f.r.z * s * half); uv.push(s < 0 ? 0 : 1, (i / n) * len / 8); } if (i && !gap((i - 0.5) / n)) { const k = i * 2; idx.push(k - 2, k - 1, k, k - 1, k + 1, k); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
   const m = new THREE.Mesh(g, mat); scene.add(m); return m;
 }
@@ -107,7 +114,7 @@ const roadTex = canvasTex(128, 256, (g, w, h) => { g.fillStyle = '#3d5a6a'; g.fi
 const roadMat = new THREE.MeshStandardMaterial({ map: roadTex, emissive: 0x2ac8ff, emissiveMap: roadTex, emissiveIntensity: 0.35, roughness: 0.35, metalness: 0.2 });
 ribbon(loop, 8, roadMat, 900);
 const caveRoad = new THREE.MeshStandardMaterial({ map: roadTex, color: 0xffc8e8, emissive: 0xff7ad6, emissiveMap: roadTex, emissiveIntensity: 0.45, roughness: 0.4 });
-ribbon(cave, 5.5, caveRoad, 200); ribbon(ship, 5.5, new THREE.MeshStandardMaterial({ map: canvasTex(64, 256, (g, w, h) => { g.fillStyle = '#6b4a2e'; g.fillRect(0, 0, w, h); g.fillStyle = '#4a3220'; for (let y = 0; y < h; y += 16) g.fillRect(0, y, w, 2); for (let x = 0; x < w; x += 16) g.fillRect(x, 0, 1, h); }), roughness: 0.9 }), 200);
+ribbon(cave, 5.5, caveRoad, 200); ribbon(ship, 5.5, new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, map: canvasTex(64, 256, (g, w, h) => { g.fillStyle = '#6b4a2e'; g.fillRect(0, 0, w, h); g.fillStyle = '#4a3220'; for (let y = 0; y < h; y += 16) g.fillRect(0, y, w, 2); for (let x = 0; x < w; x += 16) g.fillRect(x, 0, 1, h); }), roughness: 0.9 }), 300, 0.05, shipY, inGap);
 
 // the glass tunnel (most of the loop), ribs every 9 m
 const glassMat = new THREE.MeshPhysicalMaterial({ color: 0xbff4ff, transparent: true, opacity: 0.16, roughness: 0.05, metalness: 0, side: THREE.DoubleSide, depthWrite: false, clearcoat: 1, envMapIntensity: 1 });
@@ -116,34 +123,95 @@ for (const [a, b] of tunnelSpans) glassTube(loop, 10, glassMat, 260, a, b);
 const ribMat = new THREE.MeshStandardMaterial({ color: 0xd9f6ff, metalness: 0.8, roughness: 0.25, emissive: 0x58d8ff, emissiveIntensity: 0.6 });
 const ribG = new THREE.TorusGeometry(10, 0.22, 6, 26, Math.PI); ribG.scale(1, 0.78, 1);
 { const n = Math.floor(LOOP_LEN / 9), rib = new THREE.InstancedMesh(ribG, ribMat, n), M = new THREE.Matrix4(); let k = 0;
-  for (let i = 0; i < n; i++) { const u = i / n; if (!tunnelSpans.some(([a, b]) => u >= a && u <= b)) continue; const f = frameAt(loop, u); const m = new THREE.Matrix4().lookAt(new THREE.Vector3(), f.t, new THREE.Vector3(0, 1, 0)); M.copy(m).setPosition(f.p.x, 0.05, f.p.z); rib.setMatrixAt(k++, M); }
+  for (let i = 0; i < n; i++) { const u = i / n; if (!tunnelSpans.some(([a, b]) => u >= a && u <= b)) continue; const f = frameAt(loop, u); const m = new THREE.Matrix4().lookAt(new THREE.Vector3(), f.t, new THREE.Vector3(0, 1, 0)); M.copy(m).setPosition(f.p.x, f.p.y + 0.05, f.p.z); rib.setMatrixAt(k++, M); }
   rib.count = k; scene.add(rib); }
 
 /* ---------------- shortcut 1: the coral cave (glowing coral arches) ---------------- */
-const coralCols = [0xff5fa2, 0xff9a3c, 0xb46bff, 0x3cf0c8, 0xffe35f];
+const coralCols = [0xff5fa2, 0xff9a3c, 0xb46bff, 0x3cf0c8, 0xffe35f], caveLights = [];
 { const n = 18; for (let i = 0; i < n; i++) {
   const u = 0.06 + 0.88 * (i / (n - 1)), f = frameAt(cave, u), col = coralCols[i % coralCols.length];
   const arch = new THREE.Mesh(new THREE.TorusGeometry(7.5, 0.9 + rnd() * 0.6, 8, 22, Math.PI), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.35, roughness: 0.6, flatShading: true }));
-  arch.position.set(f.p.x, 0, f.p.z); arch.lookAt(f.p.x + f.t.x, 0, f.p.z + f.t.z); scene.add(arch);
+  arch.position.set(f.p.x, f.p.y, f.p.z); arch.lookAt(f.p.x + f.t.x, f.p.y, f.p.z + f.t.z); scene.add(arch); caveLights.push(arch.material);
   for (const s of [-1, 1]) for (let k = 0; k < 3; k++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.5 + rnd(), 2 + rnd() * 4, 6), new THREE.MeshStandardMaterial({ color: coralCols[(i + k) % 5], emissive: coralCols[(i + k) % 5], emissiveIntensity: 0.7, flatShading: true }));
-    c.position.set(f.p.x + f.r.x * s * (8 + rnd() * 5), 1.2, f.p.z + f.r.z * s * (8 + rnd() * 5)); scene.add(c); }
+    c.position.set(f.p.x + f.r.x * s * (8 + rnd() * 5), f.p.y + 1.2, f.p.z + f.r.z * s * (8 + rnd() * 5)); scene.add(c); caveLights.push(c.material); c.material.userData.at = c.position; }
+  arch.material.userData.at = arch.position;
 } }
 
-/* ---------------- shortcut 2: through the sunken pirate ship ---------------- */
-{ const f = frameAt(ship, 0.5), g = new THREE.Group(); g.position.set(f.p.x, 0, f.p.z); g.lookAt(f.p.x + f.t.x, 0, f.p.z + f.t.z); scene.add(g);
+glassTube(cave, 10.5, new THREE.MeshStandardMaterial({ color: 0x1c2a33, roughness: 1, side: THREE.DoubleSide, flatShading: true }), 140, 0.03, 0.97, 14);
+
+/* ---------------- shortcut 2: up onto the deck of the sunken ship, jump off its bow ---------------- */
+const shipAt = (u, lift = 0) => { const p = ship.getPointAt(u); p.y += shipY(u) + lift; return p; };
+{ const A = shipAt(D0 + 0.005), B = shipAt(G0), mid = A.clone().lerp(B, 0.5), len = A.distanceTo(B), g = new THREE.Group(); g.position.copy(mid); g.lookAt(B); scene.add(g);
   const wood = new THREE.MeshStandardMaterial({ color: 0x8a5a34, emissive: 0x3a2412, emissiveIntensity: 0.8, roughness: 0.95, side: THREE.DoubleSide, map: canvasTex(128, 64, (c, w, h) => { c.fillStyle = '#6a4428'; c.fillRect(0, 0, w, h); c.fillStyle = '#3e2715'; for (let y = 0; y < h; y += 8) c.fillRect(0, y, w, 1.5); c.fillStyle = 'rgba(90,150,110,.4)'; for (let i = 0; i < 160; i++) c.fillRect(rnd() * w, rnd() * h, 3, 2); }, [6, 3]) });
-  // the hull: a broken barrel of planks the road runs through, open at the top (light pours in)
-  const hull = new THREE.Mesh(new THREE.CylinderGeometry(10, 10, 44, 24, 1, true, Math.PI * 0.62, Math.PI * 1.55), wood); hull.rotation.x = Math.PI / 2; hull.rotation.y = 0.22; hull.position.y = 3; g.add(hull);
-  for (let z = -20; z <= 20; z += 5) { const rib = new THREE.Mesh(new THREE.TorusGeometry(10.3, 0.45, 6, 24, Math.PI * 1.5), wood); rib.rotation.z = Math.PI * 0.7; rib.position.set(0, 3, z); g.add(rib); }
-  const bow = new THREE.Mesh(new THREE.ConeGeometry(10, 16, 24, 1, true, 0, Math.PI * 1.4), wood); bow.rotation.x = -Math.PI / 2; bow.position.set(0, 3, 30); bow.rotation.y = 0.3; g.add(bow);
-  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.8, 32, 8), wood); mast.position.set(9, 16, -4); mast.rotation.z = -0.55; g.add(mast);
-  const sail = new THREE.Mesh(new THREE.PlaneGeometry(13, 9, 8, 4), new THREE.MeshStandardMaterial({ color: 0xd8d0b8, side: THREE.DoubleSide, transparent: true, opacity: 0.75 })); sail.position.set(16, 24, -4); sail.rotation.set(0.1, Math.PI / 2, -0.55); g.add(sail);
-  const flag = new THREE.Mesh(new THREE.PlaneGeometry(3, 2), new THREE.MeshStandardMaterial({ color: 0x111111, side: THREE.DoubleSide })); flag.position.set(17.5, 30, -4); flag.rotation.z = -0.55; g.add(flag);
-  // lanterns inside the hull + a glowing treasure chest
-  for (let z = -18; z <= 18; z += 7) for (const x of [-7, 7]) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2, 0.8) })); l.position.set(x, 7, z); g.add(l); }
-  const chest = new THREE.Mesh(new THREE.BoxGeometry(3, 2, 2), new THREE.MeshStandardMaterial({ color: 0xc49a3a, emissive: 0xffc83a, emissiveIntensity: 0.9, metalness: 0.6 })); chest.position.set(-15, 1, 6); g.add(chest);
-  for (let i = 0; i < 14; i++) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.12, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.5, 1.9, 0.4) })); c.position.set(-15 + (rnd() - 0.5) * 6, 0.2, 6 + (rnd() - 0.5) * 6); c.rotation.x = rnd(); g.add(c); }
+  const hull = new THREE.Mesh(new THREE.SphereGeometry(1, 36, 16, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), wood); hull.scale.set(8, 9, len / 2 + 8); hull.position.set(0, -0.4, -2); g.add(hull);
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(15, 0.5, len + 12), wood); deck.position.set(0, -0.35, -2); g.add(deck);
+  const bowsprit = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.5, 12, 8), wood); bowsprit.rotation.x = Math.PI / 2 - 0.35; bowsprit.position.set(-6.5, 1.5, len / 2 + 3); g.add(bowsprit);
+  for (const sgn of [-1, 1]) for (let z = -len / 2 - 6; z <= len / 2; z += 2.2) { if (rnd() < 0.18) continue; const post = new THREE.Mesh(new THREE.BoxGeometry(0.25, 1.3, 0.25), wood); post.position.set(sgn * 7.2, 0.5, z); g.add(post); }
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.8, 26, 8), wood); mast.position.set(7.8, 12, -4); mast.rotation.z = -0.35; g.add(mast);
+  const sail = new THREE.Mesh(new THREE.PlaneGeometry(10, 8, 8, 4), new THREE.MeshStandardMaterial({ color: 0xd8d0b8, side: THREE.DoubleSide, transparent: true, opacity: 0.75 })); sail.position.set(11, 17, -4); sail.rotation.set(0.1, Math.PI / 2, -0.35); g.add(sail);
+  const flag = new THREE.Mesh(new THREE.PlaneGeometry(3, 2), new THREE.MeshStandardMaterial({ color: 0x111111, side: THREE.DoubleSide })); flag.position.set(12.2, 25, -4); flag.rotation.z = -0.35; g.add(flag);
+  for (let z = -len / 2 - 4; z <= len / 2; z += 6) for (const x of [-7.2, 7.2]) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.4, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2, 0.8) })); l.position.set(x, 1.5, z); g.add(l); }
+  // arrows on the deck pointing at the bow: "this is the ramp"
+  const arrowM = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1.8, 0.4), side: THREE.DoubleSide });
+  for (let k = 0; k < 4; k++) { const sh = new THREE.Shape(); sh.moveTo(-2, 0); sh.lineTo(0, 1.6); sh.lineTo(2, 0); sh.lineTo(1.2, 0); sh.lineTo(0, 0.9); sh.lineTo(-1.2, 0); const ar = new THREE.Mesh(new THREE.ShapeGeometry(sh), arrowM); ar.rotation.x = -Math.PI / 2; ar.position.set(0, 0.12, len / 2 - 4 - k * 4); g.add(ar); }
+  const chest = new THREE.Mesh(new THREE.BoxGeometry(3, 2, 2), new THREE.MeshStandardMaterial({ color: 0xc49a3a, emissive: 0xffc83a, emissiveIntensity: 0.9, metalness: 0.6 })); const cp = ship.getPointAt(0.3); chest.position.set(cp.x + 14, cp.y + 1, cp.z); scene.add(chest);
 }
+
+/* ---------------- the whale under the gap, rock pillars under the ramps ---------------- */
+const whale = new THREE.Group();
+{ const f = frameAt(ship, (G0 + G1) / 2); whale.userData.y0 = f.p.y + 1.2; whale.position.set(f.p.x, f.p.y + 1.2, f.p.z); whale.lookAt(f.p.x + f.r.x, f.p.y + 1.2, f.p.z + f.r.z); scene.add(whale);
+  const skin = new THREE.MeshStandardMaterial({ color: 0x35587a, roughness: 0.55, metalness: 0.1 }), belly = new THREE.MeshStandardMaterial({ color: 0xc7dbe6, roughness: 0.7 });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 20), skin); body.scale.set(4.8, 4.2, 15); whale.add(body);
+  const bel = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 20), belly); bel.scale.set(4.2, 3.4, 13.5); bel.position.set(0, -1.2, 0.6); whale.add(bel);
+  const tail = new THREE.Group(); tail.position.set(0, 0.4, -14); whale.add(tail); whale.userData.tail = tail;
+  const stock = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 2.6, 6, 16), skin); stock.rotation.x = Math.PI / 2; stock.position.z = -2; tail.add(stock);
+  for (const sgn of [-1, 1]) { const fl = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 10), skin); fl.scale.set(4.5, 0.35, 1.8); fl.position.set(sgn * 3.6, 0, -5.2); fl.rotation.y = sgn * 0.45; tail.add(fl);
+    const fin = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 8), skin); fin.scale.set(4, 0.3, 1.4); fin.position.set(sgn * 5.5, -1.8, 4); fin.rotation.set(0, sgn * -0.5, sgn * -0.5); whale.add(fin);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.35, 10, 8), new THREE.MeshBasicMaterial({ color: 0x050a10 })); eye.position.set(sgn * 4.1, -0.6, 9.5); whale.add(eye); }
+  for (let i = 0; i < 22; i++) { const d = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 2.4, 2.8) })); const z = -11 + i; d.position.set(Math.sin(i * 2.3) * 1.6, 4.1 * Math.sqrt(Math.max(0, 1 - (z / 15) ** 2)) + 0.05, z); whale.add(d); }
+  const rock = new THREE.MeshStandardMaterial({ color: 0x6b7a80, roughness: 1, flatShading: true });
+  for (const u of [G1 + 0.005, 0.82, 0.86]) { const ff = frameAt(ship, u), h = shipY(u); if (h < 1) continue; for (const sgn of [-1, 1]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.8, h + 3, 7), rock); c.position.set(ff.p.x + ff.r.x * sgn * 4.6, ff.p.y + (h - 3) / 2, ff.p.z + ff.r.z * sgn * 4.6); scene.add(c); } }
+  // glowing rails along both ramps
+  const railM = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1.7, 0.4) });
+  for (const [a, b] of [[G1, 0.93]]) for (const sgn of [-1, 1]) { const pts = []; for (let i = 0; i <= 20; i++) { const u = a + (b - a) * i / 20, ff = frameAt(ship, u); pts.push(new THREE.Vector3(ff.p.x + ff.r.x * sgn * 5.6, ff.p.y + shipY(u) + 0.9, ff.p.z + ff.r.z * sgn * 5.6)); } scene.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.14, 6), railM)); }
+}
+
+/* ---------------- the sea surface, and the secret route that leaves the sea ---------------- */
+const SURF = 30;
+const seaTop = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), new THREE.MeshStandardMaterial({ color: 0x1d8fc4, roughness: 0.15, metalness: 0.3, transparent: true, opacity: 0.88, side: THREE.DoubleSide,
+  map: canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#7fd0f0'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(255,255,255,.55)'; for (let i = 0; i < 260; i++) { const x = rnd() * w, y = rnd() * h; g.lineWidth = 1 + rnd(); g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 6, y - 3, x + 12 + rnd() * 10, y); g.stroke(); } }, [90, 90]) }));
+seaTop.rotation.x = -Math.PI / 2; seaTop.position.y = SURF; scene.add(seaTop);
+const W3 = (f0, lat, along, y) => new THREE.Vector3(f0.p.x + f0.r.x * lat + f0.t.x * along, y, f0.p.z + f0.r.z * lat + f0.t.z * along);
+const secretDoorAt = frameAt(loop, 0.47), reAt = frameAt(loop, 0.47 + 300 / LOOP_LEN);
+const secret = new THREE.CatmullRomCurve3([W3(secretDoorAt, -6, -26, 0), W3(secretDoorAt, -22, -4, 0), W3(secretDoorAt, -48, 14, 9), W3(secretDoorAt, -82, 32, 22), W3(secretDoorAt, -112, 56, SURF + 2),
+  W3(secretDoorAt, -128, 100, SURF + 3), W3(secretDoorAt, -122, 150, SURF + 2.5), W3(secretDoorAt, -100, 196, SURF - 2), W3(reAt, -60, -40, 14), W3(reAt, -26, -14, 3), W3(reAt, -4, 6, 0)], false, 'centripetal');
+const secretRoad = ribbon(secret, 5, new THREE.MeshStandardMaterial({ map: roadTex, color: 0xd8fff0, emissive: 0x3cffa8, emissiveMap: roadTex, emissiveIntensity: 0.35, roughness: 0.4, side: THREE.DoubleSide }), 400, 0.06);
+// the climb inside the rock (a dark stone tube) and the dive back down (a glass tube)
+glassTube(secret, 8, new THREE.MeshStandardMaterial({ color: 0x4a5a5e, roughness: 1, side: THREE.DoubleSide, flatShading: true }), 80, 0.06, 0.3, 10);
+glassTube(secret, 8, glassMat, 120, 0.74, 0.97);
+{ const ribs = []; for (let u = 0.74; u <= 0.97; u += 0.012) { const f = frameAt(secret, u), r = new THREE.Mesh(ribG, ribMat); r.scale.set(0.8, 0.8, 0.8); r.position.copy(f.p); r.lookAt(f.p.clone().add(f.t)); scene.add(r); } }
+// the island: sand, palms, rocks; the road runs along its back above the waves
+const clouds = new THREE.Group(); scene.add(clouds);
+const islandC = W3(secretDoorAt, -124, 100, 0);
+{ const isl = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), new THREE.MeshStandardMaterial({ color: 0xe8d29a, roughness: 1 })); isl.scale.set(46, 9, 90); isl.position.set(islandC.x, SURF - 6.8, islandC.z); isl.lookAt(isl.position.clone().add(secretDoorAt.t)); scene.add(isl);
+  const grass = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 20), new THREE.MeshStandardMaterial({ color: 0x5fae4a, roughness: 1 })); grass.scale.set(30, 7.6, 70); grass.position.set(islandC.x, SURF - 5.2, islandC.z); grass.quaternion.copy(isl.quaternion); scene.add(grass);
+  const trunkM = new THREE.MeshStandardMaterial({ color: 0x8a6a42, roughness: 1 }), leafM = new THREE.MeshStandardMaterial({ color: 0x2f9a45, side: THREE.DoubleSide, roughness: 0.8 });
+  for (let i = 0; i < 16; i++) { const along = -60 + i * 8 + rnd() * 4, side = i % 2 ? 1 : -1, p = W3(secretDoorAt, -124 + side * (12 + rnd() * 10), 100 + along, SURF + 1.5);
+    const palm = new THREE.Group(); palm.position.copy(p); scene.add(palm); const h = 8 + rnd() * 5;
+    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.55, h, 7), trunkM); tr.position.y = h / 2; tr.rotation.z = 0.15 * side; palm.add(tr);
+    for (let k = 0; k < 7; k++) { const lf = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 6), leafM); lf.geometry.translate(0, 3, 0); lf.position.set(-0.15 * side * h, h, 0); lf.rotation.set(1.1, (k / 7) * Math.PI * 2, 0, 'YXZ'); palm.add(lf); } }
+  const sunM = new THREE.Mesh(new THREE.SphereGeometry(30, 24, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 3.5, 2.4), fog: false })); sunM.position.set(islandC.x + 300, 260, islandC.z - 500); scene.add(sunM);
+  const cloudM = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, emissive: 0x9fb8c8, emissiveIntensity: 0.4 });
+  for (let i = 0; i < 14; i++) { const c = new THREE.Group(); for (let k = 0; k < 5; k++) { const b = new THREE.Mesh(new THREE.SphereGeometry(8 + rnd() * 8, 14, 8), cloudM); b.position.set(k * 12 - 24, rnd() * 4, rnd() * 8); b.scale.y = 0.55; c.add(b); } c.position.set(islandC.x - 400 + rnd() * 800, 120 + rnd() * 60, islandC.z - 400 + rnd() * 800); clouds.add(c); }
+  // a lighthouse at the far end of the island and a pair of dolphins jumping beside the road
+  const lh = new THREE.Mesh(new THREE.CylinderGeometry(2, 3, 22, 16), new THREE.MeshStandardMaterial({ color: 0xffffff })); const lp = W3(secretDoorAt, -142, 150, SURF + 11); lh.position.copy(lp); scene.add(lh);
+  for (let k = 0; k < 4; k++) { const band = new THREE.Mesh(new THREE.CylinderGeometry(2.6 - k * 0.2, 2.65 - k * 0.2, 2, 16), new THREE.MeshStandardMaterial({ color: 0xe0303a })); band.position.set(lp.x, lp.y - 8 + k * 5, lp.z); scene.add(band); }
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(1.6, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 3.6, 1.5) })); lamp.position.set(lp.x, lp.y + 12, lp.z); scene.add(lamp);
+}
+const dolphins = [];
+{ const dm = new THREE.MeshStandardMaterial({ color: 0x7d98ae, roughness: 0.4 });
+  for (let k = 0; k < 3; k++) { const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 10), dm); b.scale.set(0.8, 0.8, 3); g.add(b); const fin = new THREE.Mesh(new THREE.ConeGeometry(0.4, 1.2, 4), dm); fin.position.set(0, 0.9, -0.3); fin.rotation.x = -0.5; g.add(fin);
+    const fl = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.12, 0.8), dm); fl.position.z = -3; g.add(fl); scene.add(g); dolphins.push({ g, ph: k * 0.9 }); } }
 
 /* ---------------- the secret door: a sunken temple, half hidden by kelp ---------------- */
 const doorAt = frameAt(loop, 0.47);
@@ -203,7 +271,7 @@ const rays = new THREE.Group(); scene.add(rays);
 const rayMat = new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
 for (let i = 0; i < 40; i++) { const r = new THREE.Mesh(new THREE.CylinderGeometry(2 + rnd() * 4, 8 + rnd() * 6, 140, 12, 1, true), rayMat); r.position.set(-120 + rnd() * 420, 60, -60 + rnd() * 380); r.rotation.z = 0.25; rays.add(r); }
 const bubbleN = 500, bubbleG = new THREE.BufferGeometry(), bpos = new Float32Array(bubbleN * 3);
-for (let i = 0; i < bubbleN; i++) { bpos[i * 3] = -150 + rnd() * 450; bpos[i * 3 + 1] = rnd() * 60; bpos[i * 3 + 2] = -80 + rnd() * 400; }
+for (let i = 0; i < bubbleN; i++) { bpos[i * 3] = -150 + rnd() * 450; bpos[i * 3 + 1] = rnd() * 29; bpos[i * 3 + 2] = -80 + rnd() * 400; }
 bubbleG.setAttribute('position', new THREE.BufferAttribute(bpos, 3));
 const bubbleTex = canvasTex(32, 32, (g) => { const gr = g.createRadialGradient(16, 16, 2, 16, 16, 15); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.7, 'rgba(220,250,255,.25)'); gr.addColorStop(0.9, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); });
 scene.add(new THREE.Points(bubbleG, new THREE.PointsMaterial({ map: bubbleTex, size: 0.7, transparent: true, depthWrite: false })));
@@ -247,22 +315,25 @@ document.getElementById('b-music').onclick = (e) => { if (audio) { audio.stop();
 /* ---------------- map markers (only in the map view) ---------------- */
 const mapMarks = new THREE.Group(); scene.add(mapMarks);
 const tubeLine = (curve, col, r) => mapMarks.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 200, r, 6, curve.closed), new THREE.MeshBasicMaterial({ color: col, fog: false })));
-tubeLine(loop, new THREE.Color(0.5, 2.2, 2.6), 2.2); tubeLine(cave, new THREE.Color(2.6, 0.6, 1.8), 2.2); tubeLine(ship, new THREE.Color(2.4, 1.6, 0.4), 2.2);
-{ const door = new THREE.Mesh(new THREE.SphereGeometry(5, 16, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 2.6, 1.2), fog: false })); const p = doorAt.p.clone().add(doorAt.r.clone().multiplyScalar(-22)); door.position.set(p.x, 6, p.z); mapMarks.add(door);
-  const st = fromLoop(0.0), flagM = new THREE.Mesh(new THREE.BoxGeometry(18, 1, 3), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false })); flagM.position.set(st.x, 6, st.z); flagM.lookAt(st.x + 1, 6, st.z); mapMarks.add(flagM); }
+tubeLine(loop, new THREE.Color(0.5, 2.2, 2.6), 2.2); tubeLine(cave, new THREE.Color(2.6, 0.6, 1.8), 2.2); tubeLine(ship, new THREE.Color(2.4, 1.6, 0.4), 2.2); tubeLine(secret, new THREE.Color(0.4, 2.6, 1.2), 2.2);
+{ const door = new THREE.Mesh(new THREE.SphereGeometry(5, 16, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 2.6, 1.2), fog: false })); const p = doorAt.p.clone().add(doorAt.r.clone().multiplyScalar(-22)); door.position.set(p.x, SURF + 8, p.z); mapMarks.add(door);
+  const st = fromLoop(0.0), flagM = new THREE.Mesh(new THREE.BoxGeometry(18, 1, 3), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false })); flagM.position.set(st.x, SURF + 8, st.z); flagM.lookAt(st.x + 1, 6, st.z); mapMarks.add(flagM); }
 
 /* ---------------- views ---------------- */
-const CAPS = ['במנהרת הזכוכית: דגים זוהרים, מדוזות וקרני אור מעל', 'קיצור 1: מערת האלמוגים הזוהרים', 'קיצור 2: דרך הספינה הטבועה', 'הדלת הסודית: מקדש טבוע, מוסתר מאחורי אצות', 'המפה: לולאה + 2 קיצורים + הדלת הסודית', 'טיסה לאורך המסלול'];
+const CAPS = ['במנהרת הזכוכית: דגים זוהרים, מדוזות וקרני אור מעל', 'קיצור 1: מערה חשוכה, והאלמוגים נדלקים כשעוברים לידם', 'הקפיצה מהחרטום מעל הלוויתן לרמפה. מי שאיטי נוחת על הלוויתן, והוא מקפיץ אותו', 'הדלת הסודית: מקדש טבוע, מוסתר מאחורי אצות', 'המפה: לולאה + 2 קיצורים + הדלת הסודית', 'טיסה לאורך המסלול', 'מאחורי הדלת הסודית: עולים מהים לאי, ואז צוללים חזרה במנהרת זכוכית', 'קיצור 2: עולים על סיפון הספינה הטבועה וקופצים מהחרטום'];
 let view = Number(new URLSearchParams(location.search).get('view') ?? 5), flyU = 0.02;
 const capEl = document.getElementById('cap');
 for (const b of document.querySelectorAll('[data-view]')) b.onclick = () => { view = Number(b.dataset.view); };
-const placeCar = (curve, u, lat = 0) => { const f = frameAt(curve, u); car.position.set(f.p.x + f.r.x * lat, 0.05, f.p.z + f.r.z * lat); car.lookAt(car.position.clone().sub(f.t)); return f; };
-const chase = (curve, u, lat = 0, back = 9, up = 3.2) => { const f = placeCar(curve, u, lat); camera.position.copy(car.position).sub(f.t.clone().multiplyScalar(back)).setY(up); camera.lookAt(car.position.clone().add(f.t.clone().multiplyScalar(12)).setY(1.2)); };
+const placeCar = (curve, u, lat = 0, y = curve.getPointAt(u).y + 0.05) => { const f = frameAt(curve, u); car.rotation.set(0, 0, 0); car.position.set(f.p.x + f.r.x * lat, y, f.p.z + f.r.z * lat); car.lookAt(car.position.clone().sub(f.t)); return f; };
+const chase = (curve, u, lat = 0, back = 9, up = 3.2) => { const f = placeCar(curve, u, lat); camera.position.copy(car.position).sub(f.t.clone().multiplyScalar(back)); camera.position.y = curve.getPointAt(Math.max(0, u - back / curve.getLength())).y + up; camera.lookAt(car.position.clone().add(f.t.clone().multiplyScalar(12)).setY(car.position.y + 1.2)); };
 function setView(t) {
-  capEl.textContent = CAPS[view]; rays.visible = view !== 4 && view !== 1; scene.fog.density = view === 4 ? 0.0012 : 0.0085; mapMarks.visible = view === 4;
+  capEl.textContent = CAPS[view]; const above = view === 6, dark = view === 1; hemi.intensity = dark ? 0.12 : 1.6; sun.intensity = dark ? 0.05 : 1.6; roadMat.emissiveIntensity = caveRoad.emissiveIntensity = dark ? 0.15 : 0.35; clouds.visible = view !== 4; rays.visible = view !== 4 && view !== 1 && !above; mapMarks.visible = view === 4; seaTop.visible = view !== 4;
+  scene.background = above ? SKY : WATER; scene.fog.color.copy(above ? SKY_FOG : WATER_FOG); scene.fog.density = view === 4 ? 0.0012 : above ? 0.0016 : 0.0085;
   if (view === 0) chase(loop, 0.07);
-  else if (view === 1) { placeCar(cave, 0.3); const f = frameAt(cave, 0.22); camera.position.set(f.p.x, 3.4, f.p.z).sub(f.t.clone().multiplyScalar(4)); const g = frameAt(cave, 0.42); camera.lookAt(g.p.x, 2, g.p.z); }
-  else if (view === 2) { const f = frameAt(ship, 0.5); placeCar(ship, 0.4); const c = frameAt(ship, 0.22); camera.position.set(c.p.x + c.r.x * 9, 9, c.p.z + c.r.z * 9); camera.lookAt(f.p.x, 3, f.p.z); }
+  else if (view === 1) { placeCar(cave, 0.4); const f = frameAt(cave, 0.34); camera.position.set(f.p.x, f.p.y + 3.4, f.p.z); const g = frameAt(cave, 0.5); camera.lookAt(g.p.x, g.p.y + 2, g.p.z); }
+  else if (view === 2) { const um = G0 + (G1 - G0) * 0.42, f = placeCar(ship, um, 0, ship.getPointAt(um).y + flightY(um)); car.rotateX(-0.12); const c = frameAt(ship, (G0 + G1) / 2); camera.position.set(c.p.x - c.r.x * 30 - c.t.x * 26, c.p.y + 12, c.p.z - c.r.z * 30 - c.t.z * 26); camera.lookAt(c.p.x + c.t.x * 4, c.p.y + 5, c.p.z + c.t.z * 4); }
+  else if (view === 7) { const u = 0.52, f = placeCar(ship, u, 0, shipAt(u, 0.05).y); car.rotateX(-0.06); const c = shipAt(u - 0.07); camera.position.set(c.x + f.r.x * 3, c.y + 4.5, c.z + f.r.z * 3); const tg = shipAt(G1 + 0.03); camera.lookAt(tg.x, tg.y + 1, tg.z); }
+  else if (view === 6) { const f = placeCar(secret, 0.33); camera.position.copy(car.position).sub(f.t.clone().multiplyScalar(13)).add(f.r.clone().multiplyScalar(4)); camera.position.y = car.position.y + 4.5; camera.lookAt(car.position.clone().add(f.t.clone().multiplyScalar(30)).setY(car.position.y)); }
   else if (view === 3) { placeCar(loop, 0.45, 4); const p = doorAt.p.clone().add(doorAt.r.clone().multiplyScalar(-4)).add(doorAt.t.clone().multiplyScalar(-14)); camera.position.set(p.x, 4.5, p.z); camera.lookAt(doorAt.p.x + doorAt.r.x * -22, 4, doorAt.p.z + doorAt.r.z * -22); }
   else if (view === 4) { placeCar(loop, 0.1); camera.position.set(75, 330, 125); camera.lookAt(75, 0, 118); }
   else { flyU = (flyU + 0.00009 * 60 * t) % 1; chase(loop, flyU, 0, 10, 3.4); }
@@ -278,8 +349,11 @@ function frame(now) {
     Q4.setFromAxisAngle(up, -a - Math.PI); M4.compose(V4.set(x, y, z), Q4, S4); fish.setMatrixAt(i, M4); });
   fish.instanceMatrix.needsUpdate = true;
   for (const j of jellies) { j.g.position.y += Math.sin(T * 0.8 + j.ph) * 0.01; j.g.scale.y = 1 + Math.sin(T * 2 + j.ph) * 0.12; }
-  manta.position.set(80 + Math.cos(T * 0.08) * 140, 34, 120 + Math.sin(T * 0.08) * 140); manta.rotation.y = -T * 0.08; manta.children[0].rotation.y = Math.sin(T * 1.5) * 0.15;
-  const p = bubbleG.attributes.position; for (let i = 0; i < bubbleN; i++) { let y = p.getY(i) + dt * (1.2 + (i % 7) * 0.2); if (y > 60) y = 0; p.setY(i, y); } p.needsUpdate = true;
+  manta.position.set(80 + Math.cos(T * 0.08) * 140, 22, 120 + Math.sin(T * 0.08) * 140); manta.rotation.y = -T * 0.08; manta.children[0].rotation.y = Math.sin(T * 1.5) * 0.15;
+  const p = bubbleG.attributes.position; for (let i = 0; i < bubbleN; i++) { let y = p.getY(i) + dt * (1.2 + (i % 7) * 0.2); if (y > SURF - 0.5) y = 0; p.setY(i, y); } p.needsUpdate = true;
+  whale.position.y = whale.userData.y0 + Math.sin(T * 0.6) * 0.5; whale.userData.tail.rotation.x = Math.sin(T * 1.2) * 0.25;
+  dolphins.forEach((d, k) => { const ph = ((T * 0.35 + d.ph) % 1), f = frameAt(secret, 0.42 + ph * 0.16), x = ph * Math.PI; d.g.position.set(f.p.x + f.r.x * (-16 - k * 3), SURF - 2 + Math.sin(x) * 6, f.p.z + f.r.z * (-16 - k * 3)); d.g.lookAt(d.g.position.clone().add(f.t).add(new THREE.Vector3(0, Math.cos(x) * 1.4, 0))); });
+  for (const m of caveLights) { const d = m.userData.at.distanceTo(car.position), k = Math.max(0, Math.min(1, (26 - d) / 14)); m.emissiveIntensity = 0.04 + k * 1.3; m.color.setScalar(0.15 + k * 0.85).multiply(new THREE.Color(m.emissive)); }
   causticTex.offset.set(Math.sin(T * 0.2) * 0.05, T * 0.01);
   setView(dt);
   composer.render();
