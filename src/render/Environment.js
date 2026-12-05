@@ -1,3 +1,4 @@
+import { buildAquaEnvironment } from './AquaWorld.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CONFIG } from '../config.js';
@@ -32,6 +33,7 @@ function cactusGeometry() {
 
 export function buildEnvironment(track, scene) {
   if (track.style === 'city') return buildCityEnvironment(track, scene);
+  if (track.style === 'aqua') return buildAquaEnvironment(track, scene);
   const rng = createRng(11);
   const terrain = createTerrain(track);
   const group = new THREE.Group();

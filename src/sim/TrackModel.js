@@ -71,7 +71,8 @@ export function createTrack(arg, segmentsArg, rampsArg) {
 
   let ctrl, ext;
   if (loop) {
-    ctrl = def.points.map((p) => ({ x: p.x, y: heightAt(0), z: p.z }));
+    let acc = 0;
+    ctrl = def.points.map((p, i, a) => { if (i) acc += Math.hypot(p.x - a[i - 1].x, p.z - a[i - 1].z); return { x: p.x, y: def.loopHeight ? def.loopHeight(acc) : heightAt(0), z: p.z }; });
     const m = ctrl.length;
     ext = [ctrl[m - 1], ...ctrl, ctrl[0], ctrl[1]];                 // wrap around: p[-1], p[0..m-1], p[m], p[m+1]
   } else {
@@ -243,12 +244,13 @@ export function createTrack(arg, segmentsArg, rampsArg) {
       const lonOf = (pt, sv) => { const p = sampleMain(sv, {}); return ((pt.x - p.px) * p.tx + (pt.z - p.pz) * p.tz) / Math.max(1e-6, Math.hypot(p.tx, p.tz)); };
       const first = pts[0], last = pts[pts.length - 1], mb = sampleMain(bd.sb, {});
       branches.push({
-        index: bi + 1, id: bd.id, kind: bd.kind, sa: bd.sa, sb: bd.sb, hw: bd.hw, end: bd.end, entry: bd.entry, boxes: bd.boxes || [], pads: bd.pads || [], building: bd.building || null,
+        index: bi + 1, id: bd.id, kind: bd.kind, sa: bd.sa, sb: bd.sb, hw: bd.hw, end: bd.end, entry: bd.entry, boxes: bd.boxes || [], pads: bd.pads || [], building: bd.building || null, gap: bd.gap || null,
         bank: bd.kind === 'alley' ? 1 : 0.6, length: total, warp: (bd.sb - bd.sa) / total, n: nb, samples: bs, step: total / (nb - 1),
         entryCenter: latOf(first, bd.sa), exitD: latOf(last, bd.sb), exitDs: lonOf(last, bd.sb), exitH: bd.end === 'jump' ? last.y - mb.py : 0, jumpVy: bd.jumpVy ?? 3,
       });
     });
   }
+  const inGapS = (g, s) => { const sl = s - Math.floor(s / lapLength) * lapLength; return sl > g.s0 && sl < g.s1; };
   const ENTRY_GRACE = 1.2, ENTRY_CAPTURE = 14, mScratch = {}, bScratch = {};
   const sampleBranch = (br, s, out) => {
     const lap = Math.floor(s / lapLength), sl = s - lap * lapLength;
@@ -332,7 +334,7 @@ export function createTrack(arg, segmentsArg, rampsArg) {
     },
     /** Height of the driving surface above the road plane (non-zero only on a ramp slope). */
     groundHeight(s, route = 0) {
-      if (route) return 0;                                       // a branch deck is its own ground (cars' h is relative to it)
+      if (route) { const g = branches[route - 1].gap; return g && inGapS(g, s) ? -g.depth : 0; }                                       // a branch deck is its own ground (cars' h is relative to it)
       for (const r of allRamps) if (s >= r.s - r.len && s <= r.s) return r.rise * (s - (r.s - r.len)) / r.len;
       return 0;
     },
@@ -345,6 +347,14 @@ export function createTrack(arg, segmentsArg, rampsArg) {
     rampCrossed(prevS, s) {
       for (const r of allRamps) if (prevS < r.s && s >= r.s) return r;
       return null;
+    },
+    /** The whale gap of a branch (or null), and whether a car moving from prevS to s on this route just crossed its start (the bow). */
+    gapOf(route) { return route ? branches[route - 1].gap : null; },
+    gapAt(s, route) { const g = route ? branches[route - 1].gap : null; return g && inGapS(g, s) ? g : null; },
+    gapLaunch(prevS, s, route) {
+      const g = route ? branches[route - 1].gap : null; if (!g) return null;
+      const a = g.s0 + Math.floor(s / lapLength) * lapLength;
+      return prevS < a && s >= a ? g : null;
     },
     /** True where the road is missing (a car on the ground there falls). */
     inGap(s) {

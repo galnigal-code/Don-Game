@@ -32,6 +32,7 @@ function citySkyTexture() {
 const THEMES = {
   desert: { sky: skyTexture, fog: HORIZON, hemi: [0xcfe6ff, 0xc9a36b], sunColor: 0xffc88a, sunDir: [-50, 40, -84], hemiI: 1.3, sunI: 2.4, hemiLit: 0.95, sunLit: 3.2 },
   city: { sky: citySkyTexture, solidBackground: 0xee9a66, fog: 0xee9a66, hemi: [0xffd9bc, 0x4a3a58], sunColor: 0xffa468, sunDir: [-62, 27, -55], hemiI: 1.15, sunI: 1.9, hemiLit: 0.85, sunLit: 2.6, envSun: [-62, 27, -55], exposure: 1.0 },
+  aqua: { sky: () => null, solidBackground: 0x0b6f8a, fog: 0x0b6f8a, hemi: [0xa8ecff, 0x1d5566], sunColor: 0xdff8ff, sunDir: [-20, 60, -30], hemiI: 1.25, sunI: 1.3, hemiLit: 0.9, sunLit: 2.0, envSun: [-20, 45, -30], exposure: 1.0 },
 };
 
 export function createRenderer(canvas) {
@@ -58,7 +59,7 @@ export function createRenderer(canvas) {
   /* Reflections: a physical sky is rendered once into a small cube map that the glossy car paint and glass reflect. */
   const envMaps = {};
   const setReflections = (on) => {
-    const key = theme === THEMES.city ? 'city' : 'desert';
+    const key = Object.keys(THEMES).find((k) => THEMES[k] === theme) || 'desert';
     let envMap = envMaps[key] || null;
     if (on && !envMap) {
       try {

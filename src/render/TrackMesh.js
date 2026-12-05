@@ -1,3 +1,4 @@
+import { buildAquaRoad } from './AquaWorld.js';
 import { buildBarrier } from './Barrier.js';
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
@@ -140,6 +141,7 @@ function buildCityRoad(track) {
 }
 
 export function buildTrackMesh(track) {
+  if (track.style === 'aqua') return buildAquaRoad(track);
   if (track.style === 'city') return buildCityRoad(track);
   const group = new THREE.Group();
   const SE = CONFIG.track.SAND_EXTRA;

@@ -3,11 +3,11 @@
 // (the two free straights were solved so that the end meets the start). About 1970 m per lap = 62 s at the cruise speed.
 // At 32 m/s even the tightest corner pushes the car sideways at ~10 m/s while the steering can hold ~16: nothing needs braking.
 // segment = ['S', length] | ['C', radius, turnDegrees]  (positive = to the right, the loop is clockwise on the map)
-const SEGMENTS = [
+export const SEGMENTS = [
   ['S', 300], ['C', 95, 90], ['S', 190], ['C', 62, 90], ['S', 225], ['C', 260, 22], ['C', 260, -22], ['S', 165],
   ['C', 70, 90], ['S', 177.1], ['C', 62, 90], ['S', 259.8],
 ];
-function turtle(segs, step = 14) {
+export function turtle(segs, step = 14) {
   let x = 0, z = 0, th = 0; const pts = [{ x, z }];
   for (const [k, a, b] of segs) {
     if (k === 'S') { const n = Math.max(1, Math.round(a / step)); for (let i = 1; i <= n; i++) { x += Math.cos(th) * a / n; z += Math.sin(th) * a / n; pts.push({ x, z }); } }
@@ -27,7 +27,7 @@ export const CITY_POINTS = turtle(SEGMENTS);
  * A corner-cut alley as an exact path: an arc to the right, a straight, an arc to the right (a Dubins "RSR" path), tangent to the road
  * at both ends, so it leaves and rejoins with the road's own heading and every bend has radius R (no braking needed at 32 m/s).
  */
-function dubinsRSR(A, B, R) {
+export function dubinsRSR(A, B, R) {
   const TAU = 2 * Math.PI, mod = (a) => ((a % TAU) + TAU) % TAU, pts = [];
   const right = (t) => [-Math.sin(t), Math.cos(t)];
   const c1 = [A.x + R * right(A.th)[0], A.z + R * right(A.th)[1]], c2 = [B.x + R * right(B.th)[0], B.z + R * right(B.th)[1]];
@@ -39,7 +39,7 @@ function dubinsRSR(A, B, R) {
   arc(c2, phi, d2);
   return pts;
 }
-function cornerCut(m, sa, sb, dIn, R) {
+export function cornerCut(m, sa, sb, dIn, R) {
   const pose = (sv) => { const p = m(sv, dIn), q = m(sv + 1, dIn), o = m(sv - 1, dIn); return { x: p.x, z: p.z, th: Math.atan2(q.z - o.z, q.x - o.x) }; };
   const pts = dubinsRSR(pose(sa), pose(sb), R);
   pts[0] = m(sa, dIn, 0); pts[pts.length - 1] = m(sb, dIn, 0);
@@ -78,7 +78,7 @@ const alley = (id, sa, sb, dIn, R) => ({
  * A smooth lane beside the road for elevated tracks: lateral offset d(s) and height y(s) built from smooth steps, so there is never a
  * kink (bends R > 60 m, slopes <= 12 %). legs: [{ from, to, d }] = move to lateral d between those s; rise: [{ from, to, y }] likewise.
  */
-function lane(m, sa, sb, d0, legs, rises, step = 10) {
+export function lane(m, sa, sb, d0, legs, rises, step = 10) {
   const sm = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
   const ease = (t, k) => { t = Math.max(0, Math.min(1, t)); return k * sm(t) + (1 - k) * t; };        // k = how "smooth" (1) or how straight (0) the step is
   const profile = (v0, list, key, k) => (sv) => { let v = v0, prev = v0; for (const l of list) { v = prev + (l[key] - prev) * ease((sv - l.from) / (l.to - l.from), k); if (sv >= l.to) prev = l[key]; else break; } return v; };

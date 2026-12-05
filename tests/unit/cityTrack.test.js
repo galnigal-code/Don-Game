@@ -13,7 +13,7 @@ const C = CONFIG.car;
 
 describe('track registry', () => {
   it('knows the city and the desert; the city is the default; unknown ids are rejected', () => {
-    expect(TRACK_IDS.sort()).toEqual(['city', 'desert']); expect(DEFAULT_TRACK).toBe('city');
+    expect(TRACK_IDS.sort()).toEqual(['aqua', 'city', 'desert']); expect(DEFAULT_TRACK).toBe('city');
     expect(isTrackId('city')).toBe(true); expect(isTrackId('moon')).toBe(false); expect(isTrackId(undefined)).toBe(false); expect(isTrackId('__proto__')).toBe(false);
     expect(() => createTrack('moon')).toThrow();
     expect(createTrack().id).toBe('desert');                 // old callers: no argument = the desert

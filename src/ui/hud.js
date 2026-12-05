@@ -75,7 +75,7 @@ export function createHud(root, { onRestart, onRecalibrate, onSkip }) {
     box.appendChild(rollerDot);
   };
 
-  const ROUTE_NAMES = { road: 'כביש ראשי', alley: 'סמטה', elevated: 'מסלול עילי', neo: 'מסלול עתידני', secret: 'הסוד! 🤫' };
+  const ROUTE_NAMES = { road: 'כביש ראשי', alley: 'סמטה', elevated: 'מסלול עילי', neo: 'מסלול עתידני', secret: 'הסוד! 🤫', cave: 'מערת האלמוגים', ship: 'הספינה השקועה' };
   hud.update = ({ car, cars, length, roller, lap = 1, laps = 1, routeKind = null }) => {
     const lapEl = $('hud-lap');
     if (lapEl.hidden === (laps > 1)) lapEl.hidden = !(laps > 1);

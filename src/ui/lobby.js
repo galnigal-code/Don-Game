@@ -28,7 +28,7 @@ export function createLobbyScreens(root, h) {
     </div></div>
     <div class="screen" id="scr-lobby" hidden><div class="panel">
       <div class="title">חדר <span class="code" id="lobby-code" dir="ltr"></span></div>
-      <div class="trkpick" id="lobby-trk"><button data-t="city">עיר בשקיעה</button><button data-t="desert">מדבר</button></div>
+      <div class="trkpick" id="lobby-trk"><button data-t="city">עיר בשקיעה</button><button data-t="desert">מדבר</button><button data-t="aqua">אקווריום</button></div>
       <div class="row">
         <button class="ghost" id="btn-wa">שתף בוואטסאפ</button>
         <button class="ghost" id="btn-copy">העתק קישור</button>

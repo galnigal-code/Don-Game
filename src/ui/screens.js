@@ -7,7 +7,7 @@ export function createScreens(root, tilt, { onPlay, onStart, onCreate, onJoin, o
       <div class="panel">
         <div class="logo">Don Game</div>
         <p>מרוץ מדבר. מטים את הטלפון כמו הגה, אוספים הפתעות ומכשילים את היריבים.</p>
-        <div class="trkpick" id="trk-menu"><button data-t="city">עיר בשקיעה</button><button data-t="desert">מדבר</button></div>
+        <div class="trkpick" id="trk-menu"><button data-t="city">עיר בשקיעה</button><button data-t="desert">מדבר</button><button data-t="aqua">אקווריום</button></div>
         <button class="big" id="btn-play">מרוץ נגד המחשב</button>
         <div class="row" id="menu-online" hidden>
           <button class="big alt" id="btn-create">פתח חדר</button>

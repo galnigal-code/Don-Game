@@ -121,7 +121,7 @@ const HARMFUL = new Set(['mine', 'oil', 'barrel', 'rock']);
  * Branches (alleys, elevated tracks, the secret door): before each entry, decide ONCE per lap whether to take it. To take it, aim at the
  * middle of its entry window; to skip it, keep clear of the window (a car inside the window is carried onto the branch).
  */
-const TAKE = { alley: 0.6, elevated: 0.5, neo: 0.45, secret: 0 };
+const TAKE = { alley: 0.6, elevated: 0.5, neo: 0.45, secret: 0, cave: 0.6, ship: 0.5 };
 export function branchPlan(car, brain, world, target) {
   const track = world.track;
   if (car.route !== 0 || !track.branches.length || car.state !== 'driving') return target;

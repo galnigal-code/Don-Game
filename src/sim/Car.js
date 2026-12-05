@@ -159,10 +159,21 @@ export function stepCar(car, dt, track) {
     const r = car.route ? null : track.rampCrossed(prevS, car.s);
     if (r) { car.vy = r.launchVy; car.h = track.groundHeight(r.s); }
   }
+  if (car.route && !finished && track.branches.length) {
+    // the ship's bow: the deck ends, the car leaves it with a speed-matched jump over the whale (slow cars land on the whale, see below)
+    const g = track.gapLaunch(prevS, car.s, car.route);
+    if (g && car.h < 0.5) { const T = (g.s1 + 3 - g.s0) / Math.max(6, car.speed * track.warp(car.route)); car.vy = clamp(0.5 * C.GRAVITY * T, 6, 13); }
+  }
   const gh2 = track.groundHeight(car.s, car.route);
   if (air || car.vy > 0) {
     car.vy -= C.GRAVITY * dt; car.h += car.vy * dt;
-    if (car.h <= gh2 && car.vy <= 0) { car.h = gh2; car.vy = 0; }
+    if (car.h <= gh2 && car.vy <= 0) {
+      const g = car.route ? track.gapAt(car.s, car.route) : null;
+      if (g) {      // landed on the whale: it throws the car up and forward onto the landing ramp
+        const sSpd = Math.max(6, car.speed * track.warp(car.route)), T = clamp((g.s1 + 4 - car.s) / sSpd, 0.5, 2.4);
+        car.h = gh2; car.vy = (g.depth + 0.5 * C.GRAVITY * T * T) / T; car.whaleHit = true; car.whaleHits = (car.whaleHits || 0) + 1;
+      } else { car.h = gh2; car.vy = 0; }
+    }
   } else car.h = gh2;
   // road missing here and we are on the ground: fall into the trench
   if (!finished && car.vy === 0 && car.h <= gh2 + 0.001 && track.inGap(car.s)) { startFall(car); return; }

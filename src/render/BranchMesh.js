@@ -6,12 +6,12 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 // ONLY beside the roads (never on one). Everything is merged per material: a handful of draw calls.
 
 const UP = new THREE.Vector3(0, 1, 0);
-const canvasTex = (w, h, draw, repeat = true) => {
+export const canvasTex = (w, h, draw, repeat = true) => {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c); if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 };
 
-class Ribbon {
+export class Ribbon {
   constructor() { this.pos = []; this.uv = []; this.idx = []; this.n = 0; }
   row(a, b, u0, u1, v) { this.pos.push(a[0], a[1], a[2], b[0], b[1], b[2]); this.uv.push(u0, v, u1, v); if (this.n) { const k = this.n * 2; this.idx.push(k - 2, k - 1, k, k - 1, k + 1, k); } this.n++; }
   mesh(mat) {
@@ -22,7 +22,7 @@ class Ribbon {
 }
 
 /** samples: the branch's samples (px,py,pz,rx,rz). Returns the flat strip between lateral a and b (metres), lifted by y. */
-function strip(samples, a, b, mat, { vScale = 0.1, y = 0, from = 0, to = samples.length, tile = 1 } = {}) {
+export function strip(samples, a, b, mat, { vScale = 0.1, y = 0, from = 0, to = samples.length, tile = 1 } = {}) {
   const R = new Ribbon(); let dist = 0;
   for (let i = from; i < to; i++) {
     const p = samples[i]; if (i > from) dist += Math.hypot(p.px - samples[i - 1].px, p.pz - samples[i - 1].pz);
@@ -31,7 +31,7 @@ function strip(samples, a, b, mat, { vScale = 0.1, y = 0, from = 0, to = samples
   return R.mesh(mat);
 }
 /** A vertical wall along the side of the branch at lateral `side`, from height y0 up h. */
-function wall(samples, side, h, mat, { y0 = 0, from = 0, to = samples.length, tile = 8, skip = null } = {}) {
+export function wall(samples, side, h, mat, { y0 = 0, from = 0, to = samples.length, tile = 8, skip = null } = {}) {
   const pos = [], uv = [], idx = []; let dist = 0, k = 0;
   for (let i = from; i < to; i++) {
     const p = samples[i]; if (i > from) dist += Math.hypot(p.px - samples[i - 1].px, p.pz - samples[i - 1].pz);

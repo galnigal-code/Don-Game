@@ -101,6 +101,26 @@ for (const q of [2, 3]) {
   await ctx.close();
 }
 
+// ---- 7. the aquarium (V8): draw calls, triangles and CPU in the busiest places, at the top two quality levels ----
+for (const q of [2, 3]) {
+  const { ctx, page, errors } = await open(`?track=aqua&quality=${q}&skipCalib=1&seed=3`);
+  await page.waitForTimeout(1500);
+  const sample = async (label, setup) => {
+    if (setup) await page.evaluate(setup);
+    await page.waitForTimeout(900);
+    const info = await page.evaluate(() => ({ calls: __game.renderer.info.render.calls, tris: __game.renderer.info.render.triangles }));
+    const budget = q === 3 ? 130 : 100;
+    check(info.calls <= budget, `aqua q${q} ${label}: ${info.calls} draw calls (budget ${budget})`);
+    const triBudget = q >= 3 ? 200000 : 160000;     // V6: the best tier may draw more
+    check(info.tris <= triBudget, `aqua q${q} ${label}: ${info.tris} triangles (budget ${triBudget / 1000}k)`);
+  };
+  await sample('start grid');
+  await sample('a bend with opponents', () => { const g = __game, c = g.world.player; g.paused = true; c.s = 1000; c.d = 0; g.world.cars.forEach((o, i) => { if (!o.isPlayer) { o.s = 1256 + i * 6; o.d = -4 + i * 3; } }); });
+  await sample('ship bow', () => { const c = __game.world.player; c.s = 1280; });
+  check(errors.length === 0, `aqua q${q}: no console errors` + (errors.length ? ' ' + JSON.stringify(errors) : ''));
+  await ctx.close();
+}
+
 await browser.close();
 if (fails.length) { console.error('\nPERF SMOKE FAILED'); process.exit(1); }
 console.log('\nPERF SMOKE OK');
