@@ -10,7 +10,12 @@ Mobile-browser 3D racing game prototype (Three.js + Vite). Tilt-to-steer, auto-f
 ## Working rules
 - Build milestone by milestone (M0 → M7). After each milestone: `npm test` green, `npm run build` green, commit, push to `main`, then tell the user in Hebrew what they can try at https://galnigal-code.github.io/Don-Game/ .
 - `src/sim/` must stay pure: no `three`, no DOM. All game logic lives there and is unit-tested with Vitest.
-- No external models or audio files: build meshes from Three.js geometries and synthesize sound with Web Audio.
+- **3D models (user decision 05.12.2026, replaces "no external models"):** CC0 glTF models are allowed (Kenney, Quaternius, etc.).
+  One `.glb` per model in `public/models/`, compressed (gltf-transform: meshopt/quantize, textures <= 512 px), about <= 300 KB per model
+  and <= 5 MB per track. Each model listed in `docs/CREDITS.md` (name, author, source URL, license). Models stay inside the existing
+  draw-call/triangle budgets (`npm run smoke:perf`). If a model fails to load, the procedural Three.js version is shown instead:
+  the game must run without `public/models/`. Still no real car brands or logos.
+- No external audio files: synthesize sound with Web Audio.
 - **Exception approved for V2-D:** CC0 textures from Poly Haven (asphalt, sand, rock; 1K) in `public/textures/`, fetched with `tools/fetch-textures.mjs`, each listed in `docs/CREDITS.md`. The game must still run without them (procedural fallback). The session network allows `dl.polyhaven.org` and `api.polyhaven.com`; if the download command needs permission, ask the user, never work around it.
 - Pin exact dependency versions (`three@0.186.1`).
 - UI text is Hebrew, `dir="rtl"`, but turbo button is physically LEFT and item button physically RIGHT.
