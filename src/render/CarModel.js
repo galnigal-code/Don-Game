@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { onCarTemplate } from './carGlb.js';
 
 // Simple low-poly sports car (nose points to -Z). Replaced by a nicer model in M6.
 function nameLabel(name, color) {
@@ -65,7 +66,7 @@ const FLAME_GEO = new THREE.ConeGeometry(0.17, 1.4, 8);
  * The car is built from only a handful of meshes (paint, parts, lamps, 4 wheels) because every mesh is a draw call and
  * four cars are on screen: ~40 loose parts per car cost 160+ draw calls, which is too much for a phone.
  */
-export function createCarModel(color, name = null) {
+export function createCarModel(color, name = null, useModels = true) {
   const root = new THREE.Group();       // positioned/oriented by the game
   const body = new THREE.Group();       // tilts (roll/pitch/spin) on top of root
   root.add(body);
@@ -110,7 +111,8 @@ export function createCarModel(color, name = null) {
 
   const paintMat = new THREE.MeshPhysicalMaterial({ color, metalness: 0.4, roughness: 0.26, clearcoat: 0, clearcoatRoughness: 0.06 });
   const paintMesh = new THREE.Mesh(merged(paint), paintMat);
-  body.add(paintMesh, new THREE.Mesh(merged(parts), PARTS_MAT), new THREE.Mesh(merged(lamps), LAMP_MAT));
+  const bodyMeshes = [paintMesh, new THREE.Mesh(merged(parts), PARTS_MAT), new THREE.Mesh(merged(lamps), LAMP_MAT)];
+  body.add(...bodyMeshes);
 
   // turbo flames (toggled by the game)
   const flameMat = new THREE.MeshBasicMaterial({ color: 0xffa31a, transparent: true, opacity: 0.9, toneMapped: false });
@@ -132,12 +134,12 @@ export function createCarModel(color, name = null) {
     bake(new THREE.CylinderGeometry(0.09, 0.09, 0.46, 8), { color: RIM, rz: Math.PI / 2 }),
     ...spokes,
   ]);
-  const wheels = [], frontPivots = [];
+  const wheels = [], frontPivots = [], pivots = [];
   for (const [x, z] of [[-1.0, -1.38], [1.0, -1.38], [-1.0, 1.4], [1.0, 1.4]]) {
     const pivot = new THREE.Group(); pivot.position.set(x, 0.42, z);
     const spin = new THREE.Group();
     spin.add(new THREE.Mesh(wheelGeo, PARTS_MAT));
-    pivot.add(spin); root.add(pivot);
+    pivot.add(spin); root.add(pivot); pivots.push(pivot);
     wheels.push(spin);
     if (z < 0) frontPivots.push(pivot);
   }
@@ -154,6 +156,26 @@ export function createCarModel(color, name = null) {
   const label = name ? nameLabel(name, color) : null;
   if (label) root.add(label);
   void IDENT;
+  /** Swap in the glTF car (public/models) once it is loaded: same paint material, same pivots/arrays, so the game sees no difference. */
+  const useTemplate = (t) => {
+    if (!t.paint) return;
+    for (const m of bodyMeshes) { body.remove(m); m.geometry.dispose(); }
+    bodyMeshes.length = 0;
+    bodyMeshes.push(new THREE.Mesh(t.paint, paintMat)); if (t.parts) bodyMeshes.push(new THREE.Mesh(t.parts, PARTS_MAT)); if (t.lamps) bodyMeshes.push(new THREE.Mesh(t.lamps, LAMP_MAT));
+    body.add(...bodyMeshes);
+    if (t.wheels.length === 4) {
+      for (const pv of pivots) root.remove(pv);
+      pivots.length = 0; wheels.length = 0; frontPivots.length = 0;
+      for (const w of t.wheels) {
+        const pivot = new THREE.Group(); pivot.position.copy(w.center);
+        const spin = new THREE.Group(); spin.add(new THREE.Mesh(w.geo, PARTS_MAT));
+        pivot.add(spin); root.add(pivot); pivots.push(pivot); wheels.push(spin);
+        if (w.front) frontPivots.push(pivot);
+      }
+    }
+    for (const f of flames) f.position.z = t.tailZ + 0.65;
+  };
+  if (useModels) onCarTemplate(useTemplate);
   /** High tier: glossy clear-coat on the paint (costs a bit more GPU). */
   const setGloss = (on) => { const v = on ? 0.55 : 0; if (paintMat.clearcoat !== v) { paintMat.clearcoat = v; paintMat.needsUpdate = true; } };
   const setEnv = (map) => { for (const m of [paintMat, PARTS_MAT]) { if (m.envMap !== map) { m.envMap = map; m.envMapIntensity = m === paintMat ? 0.4 : 0.5; m.needsUpdate = true; } } };

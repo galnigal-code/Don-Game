@@ -15,6 +15,7 @@ export function createScreens(root, tilt, { onPlay, onStart, onCreate, onJoin, o
         </div>
         <button class="ghost" id="btn-menu-recal" hidden>כייל מחדש</button>
         <p class="hint" id="hint-menu" hidden>לחוויה הכי טובה החזק את הטלפון לרוחב</p>
+        <p class="credits">מודל המכונית: Quaternius (CC0) · באדיבות <a href="https://poly.pizza" target="_blank" rel="noopener">Poly Pizza</a></p>
       </div>
     </div>
     <div class="screen" id="scr-calib" hidden>

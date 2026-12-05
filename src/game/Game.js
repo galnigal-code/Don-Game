@@ -8,6 +8,7 @@ import { createRng } from '../sim/rng.js';
 import { createRenderer } from '../render/Renderer.js';
 import { buildTrackMesh } from '../render/TrackMesh.js';
 import { loadSurfaceTextures } from '../render/textures.js';
+import { loadCarTemplate } from '../render/carGlb.js';
 import { NetClient, roomsUrl, createRoom, roomInfo } from '../net/NetClient.js';
 import { createLobbyScreens, loadProfile } from '../ui/lobby.js';
 import { createMinimap } from '../ui/minimap.js';
@@ -67,6 +68,7 @@ export class Game {
     if (!isTrackId(want)) { try { want = localStorage.getItem('dongame.track'); } catch { want = null; } }
     this.loadTrack(isTrackId(want) ? want : DEFAULT_TRACK, { remember: false });
     this.setupQuality(params);
+    if (params.get('models') !== '0') loadCarTemplate(); else window.__carModel = 'procedural';      // ?models=0: the built-in car (fallback test)
     if (!params.has('notex')) loadSurfaceTextures().then((t) => { this.surfaceTex = t; this.applyQuality(this.qLevel); window.__texLoaded = true; });
     this.rig = new CameraRig(this.camera);
     this.entityViews = new EntityViews(this.scene, this.track);
@@ -406,7 +408,7 @@ export class Game {
     if (online) { for (const c of this.world.cars) if (c.owner === 'remote') this.remotes.set(c.id, new RemoteTrack()); }
     this.entityViews.setWorld(this.world);
     this.views = this.world.cars.map((car) => {
-      const v = createCarModel(car.color, car.isPlayer ? null : car.name);
+      const v = createCarModel(car.color, car.isPlayer ? null : car.name, this.params.get('models') !== '0');
       v.root.traverse((o) => { if (o.isMesh && o.material.type !== 'MeshBasicMaterial') o.castShadow = true; });
       this.scene.add(v.root); this.scene.add(v.blob); v.setGloss(this.qLevel >= 3); v.setEnv(this.envMap);
       return v;

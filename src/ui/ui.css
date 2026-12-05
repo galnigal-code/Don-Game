@@ -240,3 +240,7 @@ button.big.alt { font-size: clamp(15px, 4.4vmin, 22px); padding: 8px 22px; backg
 @keyframes fxwarn { 0% { opacity: .55; transform: translateX(-50%) scale(.96); } 100% { opacity: 1; transform: translateX(-50%) scale(1.05); } }
 #ui.hud-hidden #fx-layer { display: none; }
 @media (prefers-reduced-motion: reduce) { #fx-speed { animation: none; } #fx-warn { animation: none; } }
+
+/* model credits on the menu (Poly Pizza API terms: name the source, with a link) */
+.credits { margin: 6px 0 0; font-size: 11px; opacity: .6; }
+.credits a { color: inherit; }
