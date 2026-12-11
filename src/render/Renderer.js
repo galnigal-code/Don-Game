@@ -32,7 +32,7 @@ function citySkyTexture() {
 const THEMES = {
   desert: { sky: skyTexture, fog: HORIZON, hemi: [0xcfe6ff, 0xc9a36b], sunColor: 0xffc88a, sunDir: [-50, 40, -84], hemiI: 1.3, sunI: 2.4, hemiLit: 0.95, sunLit: 3.2 },
   city: { sky: citySkyTexture, solidBackground: 0xee9a66, fog: 0xee9a66, hemi: [0xffd9bc, 0x4a3a58], sunColor: 0xffa468, sunDir: [-62, 27, -55], hemiI: 1.15, sunI: 1.9, hemiLit: 0.85, sunLit: 2.6, envSun: [-62, 27, -55], exposure: 1.0 },
-  aqua: { sky: () => null, solidBackground: 0x0b6f8a, fog: 0x0b6f8a, hemi: [0xa8ecff, 0x1d5566], sunColor: 0xdff8ff, sunDir: [-20, 60, -30], hemiI: 1.25, sunI: 1.3, hemiLit: 0.9, sunLit: 2.0, envSun: [-20, 45, -30], exposure: 1.0 },
+  aqua: { sky: () => null, solidBackground: 0x0a5f7a, fog: 0x0a5f7a, fogNear: 25, fogFar: 190, hemi: [0xa8ecff, 0x1d5566], sunColor: 0xdff8ff, sunDir: [-20, 60, -30], hemiI: 1.25, sunI: 1.3, hemiLit: 0.9, sunLit: 2.0, envSun: [-20, 45, -30], exposure: 1.0 },
 };
 
 export function createRenderer(canvas) {
@@ -90,7 +90,7 @@ export function createRenderer(canvas) {
     theme = THEMES[style] || THEMES.desert;
     scene.background = theme.solidBackground != null ? new THREE.Color(theme.solidBackground) : (skyCache[style] ||= theme.sky());       // the city draws its own sky dome
     renderer.toneMappingExposure = theme.exposure ?? 1.1;
-    scene.fog.color.setHex(theme.fog);
+    scene.fog.color.setHex(theme.fog); scene.fog.near = theme.fogNear ?? CONFIG.render.FOG_NEAR; scene.fog.far = theme.fogFar ?? CONFIG.render.FOG_FAR;
     hemi.color.setHex(theme.hemi[0]); hemi.groundColor.setHex(theme.hemi[1]); sun.color.setHex(theme.sunColor);
     sun.position.set(...theme.sunDir); sunOffset.set(...theme.sunDir).normalize().multiplyScalar(70);
     applyLights();

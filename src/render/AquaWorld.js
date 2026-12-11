@@ -1,12 +1,15 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Ribbon, strip, wall, canvasTex } from './BranchMesh.js';
+import { buildSeaLife } from './SeaLife.js';
 import { buildAquaDecor } from './AquaDecor.js';
 import { buildPadMesh } from './PadMesh.js';
 
 // The aquarium track (V8-A, simple graphics): a dark road inside a glass tunnel on the sea floor, coral cave / ship deck / temple branches
 // as plain decks with glowing edges, a placeholder whale in the ship's gap. V8-B adds the real world (corals, kelp, models, island).
 const GLASS = 0x7fe9ff;
+const plankTex = () => canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#7a5530'; g.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 16) { g.fillStyle = x % 32 ? '#6a4726' : '#865c34'; g.fillRect(x, 0, 15, h); g.fillStyle = '#3a2410'; g.fillRect(x + 15, 0, 1, h); } for (let i = 0; i < 40; i++) { g.fillStyle = 'rgba(30,15,5,.35)'; g.fillRect((i * 53) % w, (i * 29) % h, 2, 10); } });
+const sandTex = () => canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#d9c68f'; g.fillRect(0, 0, w, h); for (let i = 0; i < 400; i++) { g.fillStyle = `rgba(${i % 2 ? '255,245,200' : '170,140,80'},.25)`; g.fillRect((i * 37) % w, (i * 71) % h, 3, 2); } });
 
 function checker(w, h) {
   return canvasTex(64, 16, (g) => { for (let y = 0; y < 2; y++) for (let x = 0; x < 8; x++) { g.fillStyle = (x + y) % 2 ? '#10202a' : '#f4fbff'; g.fillRect(x * 8, y * 8, 8, 8); } }, true);
@@ -61,11 +64,11 @@ export function buildAquaRoad(track) {
   const deckColor = { cave: 0x3a2a44, ship: 0x6b4a2e, secret: 0xd9c08a };
   const edge = new THREE.MeshBasicMaterial({ color: GLASS, side: THREE.DoubleSide });
   for (const b of track.branches) {
-    const deck = new THREE.MeshLambertMaterial({ color: deckColor[b.kind] ?? 0x445566, side: THREE.DoubleSide });
+    const deck = new THREE.MeshLambertMaterial({ color: b.kind === 'ship' || b.kind === 'secret' ? 0xffffff : (deckColor[b.kind] ?? 0x445566), map: b.kind === 'ship' ? plankTex() : b.kind === 'secret' ? sandTex() : null, side: THREE.DoubleSide });
     const gp = b.gap, idxAt = (s) => Math.round(((s - b.sa) / (b.sb - b.sa)) * (b.n - 1));
     const parts = gp ? [[0, idxAt(gp.s0) + 1], [idxAt(gp.s1), b.n]] : [[0, b.n]];
     for (const [from, to] of parts) {
-      const m = strip(b.samples, -b.hw, b.hw, deck, { y: 0.04, from, to, vScale: 0.1 }); if (m) group.add(m);
+      const m = strip(b.samples, -b.hw, b.hw, deck, { y: 0.04, from, to, vScale: b.kind === 'ship' ? 0.12 : 0.1, tile: b.kind === 'ship' ? 2 : 1 }); if (m) group.add(m);
       for (const sd of [-1, 1]) { const e = strip(b.samples, sd * b.hw - 0.2, sd * b.hw + 0.2, edge, { y: 0.9, from, to }); if (e) group.add(e);
         const w = wall(b.samples, sd * (b.hw + 0.1), 0.9, new THREE.MeshBasicMaterial({ color: GLASS, transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false }), { from, to }); if (w) group.add(w); }
     }
@@ -90,13 +93,14 @@ export function buildAquaEnvironment(track, scene) {
   let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
   for (const p of track.samples) { minX = Math.min(minX, p.px); maxX = Math.max(maxX, p.px); minZ = Math.min(minZ, p.pz); maxZ = Math.max(maxZ, p.pz); }
   const cx = (minX + maxX) / 2, cz = (minZ + maxZ) / 2;
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshLambertMaterial({ color: 0x6f8f86 }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshLambertMaterial({ color: 0x6f9aa0, map: (() => { const m = sandTex(); m.repeat.set(500, 500); return m; })() }));
   floor.rotation.x = -Math.PI / 2; floor.position.set(cx, -0.5, cz); group.add(floor);
   const decor = buildAquaDecor(track); group.add(decor.group);
+  const life = buildSeaLife(track, scene);
   scene.add(group);
   return {
     whale: decor.whale, glow: decor.glow,
     group, terrain: null, sunDir: [-20, 60, -30],
-    update() {}, setDetail() {}, applySurfaces() {}, stats: {},
+    update(camera, t) { life.update(camera, t); }, life, setDetail(f) { life.group.visible = f > 0.3; }, applySurfaces() {}, stats: life.stats,
   };
 }

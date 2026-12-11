@@ -49,25 +49,28 @@ export function buildAquaDecor(track) {
     } else lit.add(rock, pick(rockC), place(x, 0.2, z, rnd() * 6, rr(1.5, 4.5), rr(1, 3), rr(1.5, 4.5)));
   }
 
-  // ---- the coral cave: dark rock walls and roof along the branch, glowing corals inside (V8-C lights them as cars pass)
-  const cave = track.branches.find((b) => b.kind === 'cave');
+  // ---- the coral cave: purple rock walls and roof, stalactites, glowing crystals and lamps whose light pools lie on the road
+  const cave = track.branches.find((b) => b.kind === 'cave'), pools = [];
   if (cave) {
-    const S2 = cave.samples, wallG = new THREE.BufferGeometry(), pos = [], idx = []; let rows = 0;
-    const A = cave.hw + 2.2, H = 8;
-    for (let i = 10; i < cave.n - 10; i += 2) {
-      const p = S2[i], P = (lat, y) => [p.px + p.rx * lat, p.py + y, p.pz + p.rz * lat];
-      pos.push(...P(-A, -1), ...P(-A, H * 0.75), ...P(-A * 0.5, H), ...P(A * 0.5, H), ...P(A, H * 0.75), ...P(A, -1));
-      if (rows) { const b = rows * 6; for (let j = 0; j < 5; j++) idx.push(b - 6 + j, b - 6 + j + 1, b + j, b - 6 + j + 1, b + j + 1, b + j); }
+    const S2 = cave.samples, pos = [], idx = []; let rows = 0;
+    const A = cave.hw + 2.4, H = 8.5, ROCK = 0x74629a;
+    for (let i = 8; i < cave.n - 8; i += 2) {
+      const p = S2[i], P = (lat, y) => [p.px + p.rx * lat, p.py + y, p.pz + p.rz * lat], w = 1 + 0.12 * Math.sin(i * 0.7);      // a wobbling wall: not a perfect tube
+      pos.push(...P(-A * w, -1), ...P(-A * w, H * 0.7), ...P(-A * 0.55, H), ...P(A * 0.55, H), ...P(A * w, H * 0.7), ...P(A * w, -1));
+      if (rows) { const b0 = rows * 6; for (let j = 0; j < 5; j++) idx.push(b0 - 6 + j, b0 - 6 + j + 1, b0 + j, b0 - 6 + j + 1, b0 + j + 1, b0 + j); }
       rows++;
     }
-    wallG.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); wallG.setIndex(idx); wallG.computeVertexNormals();
-    const flip = wallG.clone(); // double-sided look: add both windings
-    lit.add(wallG, 0x2c2436); lit.add(flip.index ? (() => { const g = flip.clone(); const a = g.index.array; for (let i = 0; i < a.length; i += 3) { const t = a[i]; a[i] = a[i + 2]; a[i + 2] = t; } g.computeVertexNormals(); return g; })() : flip, 0x2c2436);
-    const ball = new THREE.IcosahedronGeometry(0.6, 0);
-    for (let i = 14; i < cave.n - 14; i += 7) for (const sd of [-1, 1]) {
-      const p = S2[i], lat = sd * (cave.hw + 0.8), c = pick([0xff4fa0, 0x4fe0ff, 0xa06bff, 0x6bff9a]);
-      glow.add(ball, c, place(p.px + p.rx * lat, p.py + rr(0.4, 2.2), p.pz + p.rz * lat, 0, rr(0.8, 1.6), rr(0.8, 2), rr(0.8, 1.6)));
-      lit.add(rock, 0x3a2f4a, place(p.px + p.rx * (lat + sd * 1.1), p.py + 0.3, p.pz + p.rz * (lat + sd * 1.1), rnd() * 6, 1.2, 1.1, 1.2));
+    const wallG = new THREE.BufferGeometry(); wallG.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); wallG.setIndex(idx); wallG.computeVertexNormals(); lit.add(wallG, ROCK);
+    const inv = wallG.clone(); { const a2 = inv.index.array; for (let i = 0; i < a2.length; i += 3) { const t0 = a2[i]; a2[i] = a2[i + 2]; a2[i + 2] = t0; } inv.computeVertexNormals(); } lit.add(inv, ROCK);
+    const crystal = new THREE.OctahedronGeometry(0.5, 0), tipC = [0x4ff0ff, 0xff5fb0, 0x9cff6b, 0xb58cff];
+    for (let i = 12; i < cave.n - 12; i += 5) {
+      const p = S2[i], sd = i % 10 === 2 ? 1 : -1;
+      const at = (lat, y) => [p.px + p.rx * lat, p.py + y, p.pz + p.rz * lat];
+      const c = pick(tipC), base = at(sd * (cave.hw + 1.4), 0);
+      for (let k = 0; k < 3; k++) { const h = rr(0.8, 2.4); glow.add(crystal, c, place(base[0] + rr(-0.8, 0.8), p.py + h * 0.9, base[2] + rr(-0.8, 0.8), rnd() * 6, 0.45, h, 0.45)); }
+      lit.add(rock, 0x5a4a80, place(base[0] + p.rx * sd * 1.4, p.py + 0.4, base[2] + p.rz * sd * 1.4, rnd() * 6, 1.1, 1.0, 1.1));
+      if (i % 3 === 0) { const h = rr(1.5, 3.2), roof = at(rr(-3, 3), H - 0.3); lit.add(cone, 0x66548c, place(roof[0], p.py + H - 0.3 - h / 2, roof[2], 0, 0.9, h, 0.9, Math.PI, 0)); }
+      if (i % 10 === 7) { const lamp = at(0, H - 0.7); glow.add(new THREE.SphereGeometry(0.55, 8, 6), c, place(lamp[0], lamp[1], lamp[2])); pools.push({ x: p.px, y: p.py + 0.1, z: p.pz, c }); }
     }
   }
 
@@ -90,6 +93,11 @@ export function buildAquaDecor(track) {
     if (rows > 1) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
       const g2 = g.clone(); const a = g2.index.array; for (let i = 0; i < a.length; i += 3) { const t = a[i]; a[i] = a[i + 2]; a[i + 2] = t; } g2.computeVertexNormals();
       lit.add(g, hullC); lit.add(g2, hullC); }
+    // wooden posts with a rope rail along the deck, and yellow-black ramps at the bow and the landing
+    const post = new THREE.CylinderGeometry(0.1, 0.12, 1.3, 5);
+    for (let i = 4; i < ship.n - 4; i += 7) { if (i > g0 - 3 && i < g1 + 3) continue; const q = ship.samples[i]; for (const sd of [-1, 1]) lit.add(post, 0x3a2410, place(q.px + q.rx * sd * (ship.hw + 0.2), q.py + 0.65, q.pz + q.rz * sd * (ship.hw + 0.2))); }
+    const bar = new THREE.BoxGeometry(ship.hw * 2, 0.25, 1.8);
+    for (const i of [Math.max(0, g0 - 2), Math.min(ship.n - 1, g1 + 2)]) { const q = ship.samples[i]; lit.add(bar, 0xf2c200, place(q.px, q.py + 0.18, q.pz, -q.heading)); const q2 = ship.samples[Math.max(0, i - 1)]; lit.add(new THREE.BoxGeometry(ship.hw * 2, 0.27, 0.5), 0x1b1b1b, place(q2.px, q2.py + 0.2, q2.pz, -q2.heading)); }
     // a mast and a torn sail beside the deck (outside the road), a bow post
     const mp = ship.samples[iAt(ship.sa + 0.2 * (ship.sb - ship.sa))];
     const mx = mp.px + mp.rx * (ship.hw + 2.5), mz = mp.pz + mp.rz * (ship.hw + 2.5);
@@ -101,13 +109,13 @@ export function buildAquaDecor(track) {
 
     // ---- the whale: a body, a tail and fins under the gap; its back is at the gap's depth. V8-C animates `whale.userData.tail` and the spout.
     const sm = track.sample((gap.s0 + gap.s1) / 2, {}, ship.index);
-    whale = new THREE.Group(); whale.position.set(sm.px, sm.py - gap.depth - 1.4, sm.pz); whale.rotation.y = -sm.heading;
+    whale = new THREE.Group(); whale.position.set(sm.px, sm.py - gap.depth - 2.9, sm.pz); whale.rotation.y = -sm.heading;
     const wb = new Bag(), body = new THREE.SphereGeometry(1, 16, 10), fin = new THREE.SphereGeometry(1, 8, 6);
-    wb.add(body, 0x4b6f9a, place(0, 0, 0, 0, 3.8, 3.2, 12)); wb.add(body, 0xcfdceb, place(0, -1.4, 1, 0, 3.0, 1.8, 10));
-    wb.add(fin, 0x3f5f88, place(4.2, -1.2, 3, 0, 3.2, 0.5, 1.2, 0, -0.5)); wb.add(fin, 0x3f5f88, place(-4.2, -1.2, 3, 0, 3.2, 0.5, 1.2, 0, 0.5));
+    wb.add(body, 0x6c93c4, place(0, 0, 0, 0, 3.8, 3.2, 12)); wb.add(body, 0xcfdceb, place(0, -1.4, 1, 0, 3.0, 1.8, 10));
+    wb.add(fin, 0x57799f, place(4.2, -1.2, 3, 0, 3.2, 0.5, 1.2, 0, -0.5)); wb.add(fin, 0x57799f, place(-4.2, -1.2, 3, 0, 3.2, 0.5, 1.2, 0, 0.5));
     wb.add(new THREE.SphereGeometry(0.35, 6, 6), 0x111a24, place(3.4, 0.6, -8.5)); wb.add(new THREE.SphereGeometry(0.35, 6, 6), 0x111a24, place(-3.4, 0.6, -8.5));
     const bodyMesh = wb.mesh(new THREE.MeshLambertMaterial({ vertexColors: true }));
-    const tb = new Bag(); tb.add(cyl, 0x4b6f9a, place(0, 0, 0, 0, 14, 7, 14, Math.PI / 2)); tb.add(fin, 0x3f5f88, place(0, 0, 5.2, 0, 6, 0.45, 2.2));
+    const tb = new Bag(); tb.add(cyl, 0x6c93c4, place(0, 0, 0, 0, 14, 7, 14, Math.PI / 2)); tb.add(fin, 0x57799f, place(0, 0, 5.2, 0, 6, 0.45, 2.2));
     const tail = tb.mesh(bodyMesh.material); tail.position.set(0, 0.2, 12); tail.rotation.x = 0.0;
     whale.add(bodyMesh, tail); whale.userData.tail = tail; whale.userData.base = whale.position.clone(); group.add(whale);
   }
@@ -145,6 +153,12 @@ export function buildAquaDecor(track) {
     for (let k = 0; k < 6; k++) { const ang = rnd() * 6.283, rad = rr(10, 20); lit.add(rock, 0xb0a890, place(c.px + Math.cos(ang) * rad, topY + 0.5, c.pz + Math.sin(ang) * rad, rnd() * 6, rr(1, 2), rr(0.7, 1.3), rr(1, 2))); }
   }
 
+  if (pools.length) {
+    const g = [], poolMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+    const disc = new THREE.CircleGeometry(3.6, 24); disc.rotateX(-Math.PI / 2); const pb = new Bag();
+    for (const q of pools) pb.add(disc, q.c, place(q.x, q.y, q.z));
+    void g; const pm = pb.mesh(poolMat); if (pm) { pm.renderOrder = 2; group.add(pm); }
+  }
   const litMesh = lit.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); if (litMesh) group.add(litMesh);
   const glowMesh = glow.mesh(new THREE.MeshBasicMaterial({ vertexColors: true })); if (glowMesh) group.add(glowMesh);
   return { group, whale, glow: glowMesh };
