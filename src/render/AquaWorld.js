@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Ribbon, strip, wall, canvasTex } from './BranchMesh.js';
+import { buildAquaDecor } from './AquaDecor.js';
 import { buildPadMesh } from './PadMesh.js';
 
 // The aquarium track (V8-A, simple graphics): a dark road inside a glass tunnel on the sea floor, coral cave / ship deck / temple branches
@@ -59,7 +60,6 @@ export function buildAquaRoad(track) {
   // branches: plain decks with glowing edges; the ship's deck is interrupted by the whale's gap
   const deckColor = { cave: 0x3a2a44, ship: 0x6b4a2e, secret: 0xd9c08a };
   const edge = new THREE.MeshBasicMaterial({ color: GLASS, side: THREE.DoubleSide });
-  const whaleGeos = [];
   for (const b of track.branches) {
     const deck = new THREE.MeshLambertMaterial({ color: deckColor[b.kind] ?? 0x445566, side: THREE.DoubleSide });
     const gp = b.gap, idxAt = (s) => Math.round(((s - b.sa) / (b.sb - b.sa)) * (b.n - 1));
@@ -69,12 +69,7 @@ export function buildAquaRoad(track) {
       for (const sd of [-1, 1]) { const e = strip(b.samples, sd * b.hw - 0.2, sd * b.hw + 0.2, edge, { y: 0.9, from, to }); if (e) group.add(e);
         const w = wall(b.samples, sd * (b.hw + 0.1), 0.9, new THREE.MeshBasicMaterial({ color: GLASS, transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false }), { from, to }); if (w) group.add(w); }
     }
-    if (gp) {                                                  // placeholder whale: a long blue body in the gap, its back at the depth of the gap
-      const sm = track.sample((gp.s0 + gp.s1) / 2, {}, b.index), g = new THREE.SphereGeometry(1, 14, 10);
-      g.scale(3.8, 2.6, 15); g.rotateY(-sm.heading); g.translate(sm.px, sm.py - gp.depth - 0.3, sm.pz); whaleGeos.push(g);
-    }
   }
-  if (whaleGeos.length) group.add(new THREE.Mesh(mergeGeometries(whaleGeos), new THREE.MeshLambertMaterial({ color: 0x3f6fa8 })));
 
   const pads = buildPadMesh(track); if (pads) group.add(pads);
 
@@ -95,10 +90,12 @@ export function buildAquaEnvironment(track, scene) {
   let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
   for (const p of track.samples) { minX = Math.min(minX, p.px); maxX = Math.max(maxX, p.px); minZ = Math.min(minZ, p.pz); maxZ = Math.max(maxZ, p.pz); }
   const cx = (minX + maxX) / 2, cz = (minZ + maxZ) / 2;
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshLambertMaterial({ color: 0x8f9a7c }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshLambertMaterial({ color: 0x6f8f86 }));
   floor.rotation.x = -Math.PI / 2; floor.position.set(cx, -0.5, cz); group.add(floor);
+  const decor = buildAquaDecor(track); group.add(decor.group);
   scene.add(group);
   return {
+    whale: decor.whale, glow: decor.glow,
     group, terrain: null, sunDir: [-20, 60, -30],
     update() {}, setDetail() {}, applySurfaces() {}, stats: {},
   };
