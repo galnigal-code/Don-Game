@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { createRng } from '../sim/rng.js';
+import { stepSchool } from '../sim/aquaLife.js';
 
 /**
  * Living sea (V8-B): schools of small fish, a few big fish and glowing jellyfish, all instanced (3 draw calls). Schools swim lazy loops beside
@@ -50,15 +51,15 @@ export function buildSeaLife(track, scene) {
   };
   return {
     group,
-    update(camera, t, dt = 1 / 60) {
-      const idx = { fish: 0, big: 0, jelly: 0 }, cam = camera.position;
+    update(camera, t, dt = 1 / 60, cars = null) {
+      const idx = { fish: 0, big: 0, jelly: 0 }, pts = cars && cars.length ? cars : [{ x: camera.position.x, z: camera.position.z }];
       for (const s of schools) {
         const m = inst[s.kind];
-        // the scatter: a car (the camera) close to the school pushes it away and spreads the fish; they regroup slowly
+        // the scatter: a car close to the school pushes it away and spreads the fish; they regroup slowly (pure rule: sim/aquaLife.js)
         if (s.kind !== 'jelly') {
-          const cx = s.home.x + Math.cos(t * s.w + s.ph) * s.rx + s.off.x, cz = s.home.z + Math.sin(t * s.w + s.ph) * s.rz + s.off.z, d = Math.hypot(cam.x - cx, cam.z - cz);
-          if (d < 22) { const k = (22 - d) / 22; s.off.x -= ((cam.x - cx) / (d + 1)) * 14 * k * dt; s.off.z -= ((cam.z - cz) / (d + 1)) * 14 * k * dt; s.off.y += 4 * k * dt; s.spread += (2.6 - s.spread) * Math.min(1, dt * 5); }
-          else { s.spread += (1 - s.spread) * Math.min(1, dt * 0.8); s.off.multiplyScalar(Math.max(0, 1 - dt * 0.25)); }
+          const cx = s.home.x + Math.cos(t * s.w + s.ph) * s.rx, cz = s.home.z + Math.sin(t * s.w + s.ph) * s.rz;
+          const st = { ox: s.off.x, oz: s.off.z, oy: s.off.y, spread: s.spread };
+          stepSchool(st, cx, cz, pts, dt); s.off.set(st.ox, st.oy, st.oz); s.spread = st.spread;
         }
         for (let j = 0; j < s.n; j++) {
           const f = s.fish[j], i = idx[s.kind]++;

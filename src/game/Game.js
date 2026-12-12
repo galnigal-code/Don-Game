@@ -348,7 +348,7 @@ export class Game {
     this.lobbyUI.hide(); this.screens.hide();
     this.newRace(); this.setHudVisible(true);
     this.world.time = (this.net.serverNow() - m.goAt) / 1000;
-    this.state = 'spectate'; this.sound.stopMusic(); this.sound.startMusic();
+    this.state = 'spectate'; this.sound.stopMusic(); this.sound.startMusic(this.track.style === 'aqua' ? 'calm' : 'race');
     this.hud.setSpectate(true, 'צופה במרוץ. תיכנס למרוץ הבא'); this.pickSpectate(true); this.keepAwake();
   }
 
@@ -426,7 +426,7 @@ export class Game {
     this.setHudVisible(true);
     this.state = 'countdown';
     this.countT = CONFIG.countdown.SECONDS; this.lastBeep = null;
-    this.sound.stopMusic(); this.sound.startMusic();
+    this.sound.stopMusic(); this.sound.startMusic(this.track.style === 'aqua' ? 'calm' : 'race');
     this.boostArmed = false; this.prevTurboCd = false;
     this.keepAwake();
   }
@@ -690,7 +690,10 @@ export class Game {
     const dist = (s) => Math.abs(s - target.s);
     for (const e of evs) {
       this.fx.handle(e, p);
-      if (e.type === 'roller-start') {
+      if (e.type === 'whale') {
+        this.env.whaleBounce?.(); this.sound.at(dist(e.s), (v) => this.sound.whale(v));
+        if (e.carId === p.id) { this.rig.shake(0.18); navigator.vibrate?.(60); }
+      } else if (e.type === 'roller-start') {
         this.showToast('⚠️ המכבש יצא לדרך! אל תעצרו', 2600);
         this.sound.warn(); this.rig.shake(0.2); navigator.vibrate?.([80, 60, 80]);
       } else if (e.type === 'flattened') {
@@ -838,7 +841,7 @@ export class Game {
     this.minimap.setVisible(this.state !== 'spectate');     // the standings take that corner while watching
     this.minimap.update(dt, w.cars, player.id, this.state === 'spectate' ? this.specId : null);
     this.updateRoller(dt, target, player);
-    this.env.update(this.camera, performance.now() / 1000);
+    this.env.update(this.camera, performance.now() / 1000, this.world.cars);
     const t1 = performance.now();
     this.renderer.render(this.scene, this.camera);
     const t2 = performance.now();

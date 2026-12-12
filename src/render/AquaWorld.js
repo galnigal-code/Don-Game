@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Ribbon, strip, wall, canvasTex } from './BranchMesh.js';
+import { stepGlow } from '../sim/aquaLife.js';
 import { buildSeaLife } from './SeaLife.js';
 import { buildAquaDecor, branchOverlap } from './AquaDecor.js';
 import { buildPadMesh } from './PadMesh.js';
@@ -103,10 +104,39 @@ export function buildAquaEnvironment(track, scene) {
   floor.rotation.x = -Math.PI / 2; floor.position.set(cx, -0.5, cz); group.add(floor);
   const decor = buildAquaDecor(track); group.add(decor.group);
   const life = buildSeaLife(track, scene);
+  const glowLevels = decor.caveLights.map(() => 0), whaleFx = { bounce: 0, spout: 0, spoutMesh: null };
+  let lastT = null; const dt = (t) => { const d = lastT == null ? 1 / 60 : Math.min(0.1, Math.max(0.001, t - lastT)); lastT = t; return d; };
+  if (decor.whale) { const m = new THREE.InstancedMesh(new THREE.SphereGeometry(0.35, 6, 5), new THREE.MeshBasicMaterial({ color: 0xe6fbff, transparent: true, opacity: 0.8 }), 16); m.frustumCulled = false; m.count = 0; decor.whale.parent.add(m); whaleFx.spoutMesh = m; }
   scene.add(group);
   return {
     whale: decor.whale, glow: decor.glow,
     group, terrain: null, sunDir: [-20, 60, -30],
-    update(camera, t) { life.update(camera, t); }, life, setDetail(f) { life.group.visible = f > 0.3; }, applySurfaces() {}, stats: life.stats,
+    update(camera, t, cars = null) {
+      let pts = null;
+      if (cars) { pts = cars.map((c) => track.toWorld(c.s, c.d, c.h, {}, c.route || 0)); }
+      const d = dt(t); life.update(camera, t, d, pts);
+      if (decor.caveLights.length) {                                    // the cave lights up around the cars that drive through it
+        const inCave = cars ? pts.filter((_, i) => (cars[i].route || 0) === decor.caveRoute) : [];
+        stepGlow(glowLevels, decor.caveLights, inCave, d); decor.setGlow(glowLevels);
+      }
+      if (decor.whale) animateWhale(decor.whale, whaleFx, t, d);
+    },
+    whaleBounce() { whaleFx.bounce = 1; whaleFx.spout = 1; }, life, setDetail(f) { life.group.visible = f > 0.3; }, applySurfaces() {}, stats: life.stats,
   };
+}
+
+/** The whale: a slow tail swing all the time; when a car lands on it, it dips, springs up, whips its tail and blows a fountain. */
+function animateWhale(whale, fx, t, d) {
+  const tail = whale.userData.tail, base = whale.userData.base;
+  fx.bounce = Math.max(0, fx.bounce - d / 1.1);
+  const k = fx.bounce, dip = k > 0.7 ? -(1 - k) / 0.3 * 0.9 : Math.sin(k / 0.7 * Math.PI) * 1.1;             // down first, then up and back
+  whale.position.y = base.y + dip; whale.rotation.z = Math.sin(t * 0.9) * 0.03 + k * 0.08;
+  if (tail) tail.rotation.x = Math.sin(t * 1.7) * 0.18 + Math.sin(k * 14) * k * 0.5;
+  const m = fx.spoutMesh; if (!m) return;
+  if (fx.spout > 0) { fx.spout = Math.max(0, fx.spout - d / 1.3); m.count = 16;
+    const M = new THREE.Matrix4(), age = 1 - fx.spout;
+    for (let i = 0; i < 16; i++) { const a = i * 2.4, v = 7 + (i % 4), h = v * age - 9 * age * age * 0.6 - (i % 3) * 0.2, r = 0.6 * age * (1 + (i % 3));
+      M.makeTranslation(whale.position.x + Math.cos(a) * r, whale.position.y + 3.4 + Math.max(0, h), whale.position.z + Math.sin(a) * r).scale(new THREE.Vector3(1 - age * 0.5, 1 - age * 0.5, 1 - age * 0.5)); m.setMatrixAt(i, M); }
+    m.instanceMatrix.needsUpdate = true;
+  } else m.count = 0;
 }

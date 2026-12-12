@@ -1,4 +1,4 @@
-import { engineFreq, engineGain, distanceGain, musicStep, STEP_SECONDS } from './soundMath.js';
+import { engineFreq, engineGain, distanceGain, musicStep, STEP_SECONDS, calmMusicStep, CALM_STEP_SECONDS } from './soundMath.js';
 
 const KEY = 'dongame.muted';
 
@@ -162,14 +162,16 @@ export class Sound {
   fall() { this.tone(600, 0.9, { type: 'sine', vol: 0.18, slideTo: 80 }); }
   respawn() { this.tone(300, 0.12, { vol: 0.14, type: 'triangle' }); this.tone(450, 0.12, { vol: 0.14, delay: 0.1, type: 'triangle' }); this.tone(600, 0.18, { vol: 0.14, delay: 0.2, type: 'triangle' }); }
   jump() { this.tone(200, 0.35, { type: 'triangle', vol: 0.14, slideTo: 420 }); }
+  /** A whale throws a car up: a deep rising song and a splash. */
+  whale(v = 1) { this.tone(95, 0.9, { type: 'sine', vol: 0.45 * v, slideTo: 160 }); this.noise(0.5, { vol: 0.2 * v, type: 'bandpass', from: 1500, to: 400, q: 0.6 }); }
   land() { this.noise(0.14, { vol: 0.25, from: 800, to: 150 }); }
   finish(win) { const notes = win ? [523, 659, 784, 1047] : [392, 466, 523]; notes.forEach((f, i) => this.tone(f, 0.28, { type: 'square', vol: 0.16, delay: i * 0.13 })); }
   at(dist, fn, ...args) { const v = distanceGain(dist); if (v > 0.02) fn.call(this, ...args, v); }
 
   /* ---------- music (simple looping groove) ---------- */
-  startMusic() {
+  startMusic(style = 'race') {
     if (!this.ctx || this.musicOn) return;
-    this.musicOn = true; this.musicStep = 0; this.nextTime = this.ctx.currentTime + 0.1;
+    this.musicStyle = style; this.musicOn = true; this.musicStep = 0; this.nextTime = this.ctx.currentTime + 0.1;
     this.musicBus.gain.cancelScheduledValues(this.ctx.currentTime);
     this.musicBus.gain.setTargetAtTime(0.16, this.ctx.currentTime, 0.2);
     this.timer = setInterval(() => this.scheduleMusic(), 40);
@@ -181,6 +183,18 @@ export class Sound {
   }
   scheduleMusic() {
     if (!this.ctx || this.ctx.state !== 'running') { if (this.ctx) this.nextTime = Math.max(this.nextTime, this.ctx.currentTime + 0.05); return; }
+    if (this.musicStyle === 'calm') {        // the aquarium: soft pad, bubbly bells and a gentle beat
+      while (this.nextTime < this.ctx.currentTime + 0.15) {
+        const n = calmMusicStep(this.musicStep), t = Math.max(0, this.nextTime - this.ctx.currentTime), S = CALM_STEP_SECONDS;
+        if (n.pad) for (const f of n.pad) this.tone(f, S * 15, { type: 'sine', vol: 0.16, delay: t, bus: this.musicBus });
+        if (n.bass) this.tone(n.bass, S * 3, { type: 'sine', vol: 0.55, delay: t, bus: this.musicBus });
+        if (n.bell) this.tone(n.bell, S * 3, { type: 'triangle', vol: 0.22, delay: t, bus: this.musicBus });
+        if (n.kick) this.tone(90, 0.2, { type: 'sine', vol: 0.4, slideTo: 45, delay: t, bus: this.musicBus });
+        if (n.shaker) this.noise(0.05, { vol: 0.05, type: 'highpass', from: 6500, to: 5500, delay: t, bus: this.musicBus });
+        this.nextTime += S; this.musicStep++;
+      }
+      return;
+    }
     while (this.nextTime < this.ctx.currentTime + 0.15) {
       const n = musicStep(this.musicStep), t = this.nextTime - this.ctx.currentTime;
       if (n.bass) this.tone(n.bass, STEP_SECONDS * 1.8, { type: 'square', vol: 0.5, delay: Math.max(0, t), bus: this.musicBus });

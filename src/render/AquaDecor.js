@@ -15,7 +15,7 @@ class Bag {
     if (!g.attributes.normal) g.computeVertexNormals();
     const c = new THREE.Color(color), n = g.attributes.position.count, a = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; }
-    g.setAttribute('color', new THREE.BufferAttribute(a, 3)); this.list.push(g);
+    g.setAttribute('color', new THREE.BufferAttribute(a, 3)); this.list.push(g); this.count = (this.count || 0) + n; return n;
   }
   mesh(mat) { return this.list.length ? new THREE.Mesh(mergeGeometries(this.list), mat) : null; }
 }
@@ -56,7 +56,7 @@ export function buildAquaDecor(track) {
   }
 
   // ---- the coral cave: purple rock walls and roof, stalactites, glowing crystals and lamps whose light pools lie on the road
-  const cave = track.branches.find((b) => b.kind === 'cave'), pools = [];
+  const cave = track.branches.find((b) => b.kind === 'cave'), pools = [], lights = [];
   if (cave) {
     const S2 = cave.samples, pos = [], idx = []; let rows = 0, ov = branchOverlap(track, cave), iA = 0, iB = cave.n - 1;
     while (ov[iA]) iA++; while (ov[iB]) iB--; iA += 2; iB -= 2;
@@ -74,11 +74,12 @@ export function buildAquaDecor(track) {
     for (let i = iA + 6; i < iB - 6; i += 5) {
       const p = S2[i], sd = i % 10 === 2 ? 1 : -1;
       const at = (lat, y) => [p.px + p.rx * lat, p.py + y, p.pz + p.rz * lat];
-      const c = pick(tipC), base = at(sd * (cave.hw + 1.4), 0);
+      const c = pick(tipC), base = at(sd * (cave.hw + 1.4), 0), g0 = glow.count || 0;
       for (let k = 0; k < 3; k++) { const h = rr(0.8, 2.4); glow.add(crystal, c, place(base[0] + rr(-0.8, 0.8), p.py + h * 0.9, base[2] + rr(-0.8, 0.8), rnd() * 6, 0.45, h, 0.45)); }
       lit.add(rock, 0x5a4a80, place(base[0] + p.rx * sd * 1.4, p.py + 0.4, base[2] + p.rz * sd * 1.4, rnd() * 6, 1.1, 1.0, 1.1));
       if (i % 3 === 0) { const h = rr(1.5, 3.2), roof = at(rr(-3, 3), H - 0.3); lit.add(cone, 0x66548c, place(roof[0], p.py + H - 0.3 - h / 2, roof[2], 0, 0.9, h, 0.9, Math.PI, 0)); }
       if (i % 10 === 7) { const lamp = at(0, H - 0.7); glow.add(new THREE.SphereGeometry(0.55, 8, 6), c, place(lamp[0], lamp[1], lamp[2])); pools.push({ x: p.px, y: p.py + 0.1, z: p.pz, c }); }
+      lights.push({ x: base[0], z: base[2], g0, g1: glow.count || 0, c: new THREE.Color(c), pool: i % 10 === 7 ? pools.length - 1 : -1 });
     }
   }
 
@@ -87,17 +88,19 @@ export function buildAquaDecor(track) {
   let whale = null;
   if (ship) {
     const gap = ship.gap, iAt = (s) => Math.round(((s - ship.sa) / (ship.sb - ship.sa)) * (ship.n - 1)), g0 = iAt(gap.s0), g1 = iAt(gap.s1);
-    const sov = branchOverlap(track, ship), hullC = 0x5a3a22; const pos = [], idx = []; let rows = 0, prev = -9;
+    const sov = branchOverlap(track, ship), hullC = 0x8a5a32; const pos = [], idx = [], caps = []; let rows = 0, prev = -9;
     const seg = (i0, i1) => {
       for (let i = i0; i < i1; i += 2) {
         const p = ship.samples[i]; if (p.py < 1.5 || sov[i]) continue;
         const P = (lat, y) => [p.px + p.rx * lat, p.py + y, p.pz + p.rz * lat], W = ship.hw + 0.6;
         pos.push(...P(-W, 0), ...P(-W + 0.6, -p.py - 0.5), ...P(W - 0.6, -p.py - 0.5), ...P(W, 0));
         if (prev === i - 2) { const b = rows * 4; for (let j = 0; j < 3; j++) idx.push(b - 4 + j, b - 4 + j + 1, b + j, b - 4 + j + 1, b + j + 1, b + j); }
-        rows++; prev = i;
+        if (prev !== i - 2) { if (rows) caps.push(rows - 1); caps.push(rows); } rows++; prev = i;
       }
     };
     seg(0, g0); seg(g1, ship.n);
+    if (rows) caps.push(rows - 1);
+    for (const r of new Set(caps)) { const b = r * 4; idx.push(b, b + 1, b + 2, b, b + 2, b + 3); }       // every run of hull ends in a flat wall (no open black wedge)
     if (rows > 1) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
       const g2 = g.clone(); const a = g2.index.array; for (let i = 0; i < a.length; i += 3) { const t = a[i]; a[i] = a[i + 2]; a[i + 2] = t; } g2.computeVertexNormals();
       lit.add(g, hullC); lit.add(g2, hullC); }
@@ -161,13 +164,27 @@ export function buildAquaDecor(track) {
     for (let k = 0; k < 6; k++) { const ang = rnd() * 6.283, rad = rr(10, 20); lit.add(rock, 0xb0a890, place(c.px + Math.cos(ang) * rad, topY + 0.5, c.pz + Math.sin(ang) * rad, rnd() * 6, rr(1, 2), rr(0.7, 1.3), rr(1, 2))); }
   }
 
+  let poolMesh = null;
   if (pools.length) {
     const g = [], poolMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
     const disc = new THREE.CircleGeometry(3.6, 24); disc.rotateX(-Math.PI / 2); const pb = new Bag();
     for (const q of pools) pb.add(disc, q.c, place(q.x, q.y, q.z));
-    void g; const pm = pb.mesh(poolMat); if (pm) { pm.renderOrder = 2; group.add(pm); }
+    void g; poolMesh = pb.mesh(poolMat); if (poolMesh) { poolMesh.renderOrder = 2; group.add(poolMesh); }
   }
   const litMesh = lit.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); if (litMesh) group.add(litMesh);
   const glowMesh = glow.mesh(new THREE.MeshBasicMaterial({ vertexColors: true })); if (glowMesh) group.add(glowMesh);
-  return { group, whale, glow: glowMesh };
+  // the cave lights: each glows (crystals, lamp and its light pool on the road) while a car is near; dim otherwise
+  const POOL_VERTS = new THREE.CircleGeometry(3.6, 24).toNonIndexed().attributes.position.count;
+  const DIM = 0.18, caveLights = lights.map((l) => ({ x: l.x, z: l.z }));
+  const setGlow = (levels) => {
+    const ga = glowMesh?.geometry.attributes.color, pa = poolMesh?.geometry.attributes.color;
+    lights.forEach((l, k) => {
+      const v = DIM + (1 - DIM) * levels[k];
+      if (ga) for (let i = l.g0; i < l.g1; i++) ga.setXYZ(i, l.c.r * v, l.c.g * v, l.c.b * v);
+      if (pa && l.pool >= 0) { const pv = levels[k]; for (let i = l.pool * POOL_VERTS; i < (l.pool + 1) * POOL_VERTS; i++) pa.setXYZ(i, l.c.r * pv, l.c.g * pv, l.c.b * pv); }
+    });
+    if (ga) ga.needsUpdate = true; if (pa) pa.needsUpdate = true;
+  };
+  setGlow(lights.map(() => 0));
+  return { group, whale, glow: glowMesh, caveLights, caveRoute: cave ? cave.index : 0, setGlow };
 }

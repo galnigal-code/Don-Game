@@ -187,6 +187,7 @@ export function createWorld({ track, seed = 1, bots = 3, roller = CONFIG.roller.
       for (const car of cars) {
         if (car.owner === 'remote') continue;
         stepCar(car, dt, track);
+        if (car.whaleHit) { car.whaleHit = false; world.events.push({ type: 'whale', carId: car.id, s: car.s, route: car.route || 0 }); }
         if (car.state === 'finished' && car.finishTime == null) {
           car.finishTime = world.time;
           world.finishOrder.push(car);
