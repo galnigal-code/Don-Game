@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Ribbon, strip, wall, canvasTex } from './BranchMesh.js';
 import { buildSeaLife } from './SeaLife.js';
-import { buildAquaDecor } from './AquaDecor.js';
+import { buildAquaDecor, branchOverlap } from './AquaDecor.js';
 import { buildPadMesh } from './PadMesh.js';
 
 // The aquarium track (V8-A, simple graphics): a dark road inside a glass tunnel on the sea floor, coral cave / ship deck / temple branches
@@ -63,14 +63,20 @@ export function buildAquaRoad(track) {
   // branches: plain decks with glowing edges; the ship's deck is interrupted by the whale's gap
   const deckColor = { cave: 0x3a2a44, ship: 0x6b4a2e, secret: 0xd9c08a };
   const edge = new THREE.MeshBasicMaterial({ color: GLASS, side: THREE.DoubleSide });
+  const glassWall = new THREE.MeshBasicMaterial({ color: GLASS, transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false });
   for (const b of track.branches) {
     const deck = new THREE.MeshLambertMaterial({ color: b.kind === 'ship' || b.kind === 'secret' ? 0xffffff : (deckColor[b.kind] ?? 0x445566), map: b.kind === 'ship' ? plankTex() : b.kind === 'secret' ? sandTex() : null, side: THREE.DoubleSide });
     const gp = b.gap, idxAt = (s) => Math.round(((s - b.sa) / (b.sb - b.sa)) * (b.n - 1));
     const parts = gp ? [[0, idxAt(gp.s0) + 1], [idxAt(gp.s1), b.n]] : [[0, b.n]];
     for (const [from, to] of parts) {
       const m = strip(b.samples, -b.hw, b.hw, deck, { y: 0.04, from, to, vScale: b.kind === 'ship' ? 0.12 : 0.1, tile: b.kind === 'ship' ? 2 : 1 }); if (m) group.add(m);
-      for (const sd of [-1, 1]) { const e = strip(b.samples, sd * b.hw - 0.2, sd * b.hw + 0.2, edge, { y: 0.9, from, to }); if (e) group.add(e);
-        const w = wall(b.samples, sd * (b.hw + 0.1), 0.9, new THREE.MeshBasicMaterial({ color: GLASS, transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false }), { from, to }); if (w) group.add(w); }
+      const ov = branchOverlap(track, b);            // no rails or glass walls where the branch still lies on the main road (a car on the road would drive through them)
+      for (let a = from; a < to;) {
+        if (ov[a]) { a++; continue; } let z = a; while (z < to && !ov[z]) z++;
+        for (const sd of [-1, 1]) { const e = strip(b.samples, sd * b.hw - 0.2, sd * b.hw + 0.2, edge, { y: 0.9, from: a, to: z }); if (e) group.add(e);
+          const w = wall(b.samples, sd * (b.hw + 0.1), 0.9, glassWall, { from: a, to: z }); if (w) group.add(w); }
+        a = z;
+      }
     }
   }
 

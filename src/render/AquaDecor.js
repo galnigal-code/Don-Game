@@ -22,6 +22,12 @@ class Bag {
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), S = new THREE.Vector3(1, 1, 1);
 const place = (x, y, z, ry = 0, sx = 1, sy = 1, sz = 1, rx = 0, rz = 0) => M.compose(V.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), S.set(sx, sy, sz)).clone();
 
+/** ov[i] = true where sample i of a branch still lies on the main road's footprint (the mouths): no walls, rails or rock may be drawn there. */
+export function branchOverlap(track, b) {
+  const main = track.samples.filter((_, i) => i % 2 === 0), hw = track.samples[0].halfWidth;
+  return b.samples.map((p) => main.some((q) => Math.abs(p.py - q.py) < 3 && (p.px - q.px) ** 2 + (p.pz - q.pz) ** 2 < (hw + b.hw + 2.5) ** 2));
+}
+
 export function buildAquaDecor(track) {
   const rnd = createRng(21), lit = new Bag(), glow = new Bag(), group = new THREE.Group();
   const pick = (a) => a[Math.floor(rnd() * a.length)], rr = (a, b) => a + rnd() * (b - a);
@@ -52,9 +58,10 @@ export function buildAquaDecor(track) {
   // ---- the coral cave: purple rock walls and roof, stalactites, glowing crystals and lamps whose light pools lie on the road
   const cave = track.branches.find((b) => b.kind === 'cave'), pools = [];
   if (cave) {
-    const S2 = cave.samples, pos = [], idx = []; let rows = 0;
+    const S2 = cave.samples, pos = [], idx = []; let rows = 0, ov = branchOverlap(track, cave), iA = 0, iB = cave.n - 1;
+    while (ov[iA]) iA++; while (ov[iB]) iB--; iA += 2; iB -= 2;
     const A = cave.hw + 2.4, H = 8.5, ROCK = 0x74629a;
-    for (let i = 8; i < cave.n - 8; i += 2) {
+    for (let i = iA; i < iB; i += 2) {
       const p = S2[i], P = (lat, y) => [p.px + p.rx * lat, p.py + y, p.pz + p.rz * lat], w = 1 + 0.12 * Math.sin(i * 0.7);      // a wobbling wall: not a perfect tube
       pos.push(...P(-A * w, -1), ...P(-A * w, H * 0.7), ...P(-A * 0.55, H), ...P(A * 0.55, H), ...P(A * w, H * 0.7), ...P(A * w, -1));
       if (rows) { const b0 = rows * 6; for (let j = 0; j < 5; j++) idx.push(b0 - 6 + j, b0 - 6 + j + 1, b0 + j, b0 - 6 + j + 1, b0 + j + 1, b0 + j); }
@@ -63,7 +70,8 @@ export function buildAquaDecor(track) {
     const wallG = new THREE.BufferGeometry(); wallG.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); wallG.setIndex(idx); wallG.computeVertexNormals(); lit.add(wallG, ROCK);
     const inv = wallG.clone(); { const a2 = inv.index.array; for (let i = 0; i < a2.length; i += 3) { const t0 = a2[i]; a2[i] = a2[i + 2]; a2[i + 2] = t0; } inv.computeVertexNormals(); } lit.add(inv, ROCK);
     const crystal = new THREE.OctahedronGeometry(0.5, 0), tipC = [0x4ff0ff, 0xff5fb0, 0x9cff6b, 0xb58cff];
-    for (let i = 12; i < cave.n - 12; i += 5) {
+    for (const i of [iA, iB]) { const p = S2[i]; for (const sd of [-1, 1]) lit.add(rock, 0x5a4a80, place(p.px + p.rx * sd * (cave.hw + 2.2), p.py + 3, p.pz + p.rz * sd * (cave.hw + 2.2), rnd() * 6, 2.4, 5.5, 2.4)); }
+    for (let i = iA + 6; i < iB - 6; i += 5) {
       const p = S2[i], sd = i % 10 === 2 ? 1 : -1;
       const at = (lat, y) => [p.px + p.rx * lat, p.py + y, p.pz + p.rz * lat];
       const c = pick(tipC), base = at(sd * (cave.hw + 1.4), 0);
@@ -79,10 +87,10 @@ export function buildAquaDecor(track) {
   let whale = null;
   if (ship) {
     const gap = ship.gap, iAt = (s) => Math.round(((s - ship.sa) / (ship.sb - ship.sa)) * (ship.n - 1)), g0 = iAt(gap.s0), g1 = iAt(gap.s1);
-    const hullC = 0x5a3a22; const pos = [], idx = []; let rows = 0, prev = -9;
+    const sov = branchOverlap(track, ship), hullC = 0x5a3a22; const pos = [], idx = []; let rows = 0, prev = -9;
     const seg = (i0, i1) => {
       for (let i = i0; i < i1; i += 2) {
-        const p = ship.samples[i]; if (p.py < 1.5) continue;
+        const p = ship.samples[i]; if (p.py < 1.5 || sov[i]) continue;
         const P = (lat, y) => [p.px + p.rx * lat, p.py + y, p.pz + p.rz * lat], W = ship.hw + 0.6;
         pos.push(...P(-W, 0), ...P(-W + 0.6, -p.py - 0.5), ...P(W - 0.6, -p.py - 0.5), ...P(W, 0));
         if (prev === i - 2) { const b = rows * 4; for (let j = 0; j < 3; j++) idx.push(b - 4 + j, b - 4 + j + 1, b + j, b - 4 + j + 1, b + j + 1, b + j); }
@@ -95,7 +103,7 @@ export function buildAquaDecor(track) {
       lit.add(g, hullC); lit.add(g2, hullC); }
     // wooden posts with a rope rail along the deck, and yellow-black ramps at the bow and the landing
     const post = new THREE.CylinderGeometry(0.1, 0.12, 1.3, 5);
-    for (let i = 4; i < ship.n - 4; i += 7) { if (i > g0 - 3 && i < g1 + 3) continue; const q = ship.samples[i]; for (const sd of [-1, 1]) lit.add(post, 0x3a2410, place(q.px + q.rx * sd * (ship.hw + 0.2), q.py + 0.65, q.pz + q.rz * sd * (ship.hw + 0.2))); }
+    for (let i = 4; i < ship.n - 4; i += 7) { if ((i > g0 - 3 && i < g1 + 3) || sov[i]) continue; const q = ship.samples[i]; for (const sd of [-1, 1]) lit.add(post, 0x3a2410, place(q.px + q.rx * sd * (ship.hw + 0.2), q.py + 0.65, q.pz + q.rz * sd * (ship.hw + 0.2))); }
     const bar = new THREE.BoxGeometry(ship.hw * 2, 0.25, 1.8);
     for (const i of [Math.max(0, g0 - 2), Math.min(ship.n - 1, g1 + 2)]) { const q = ship.samples[i]; lit.add(bar, 0xf2c200, place(q.px, q.py + 0.18, q.pz, -q.heading)); const q2 = ship.samples[Math.max(0, i - 1)]; lit.add(new THREE.BoxGeometry(ship.hw * 2, 0.27, 0.5), 0x1b1b1b, place(q2.px, q2.py + 0.2, q2.pz, -q2.heading)); }
     // a mast and a torn sail beside the deck (outside the road), a bow post
