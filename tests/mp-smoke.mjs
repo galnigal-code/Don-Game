@@ -112,12 +112,12 @@ try {
     ok(await J.page.evaluate(() => document.getElementById('scr-calib').hidden), 'V4: a player who calibrated on an earlier visit goes straight to the lobby (no calibration screen)');
     await H.page.waitForSelector('#btn-lobby-start', { state: 'visible', timeout: 8000 });
     ok(await J.page.evaluate(() => [...document.querySelectorAll('#lobby-trk button')].every((b) => b.disabled)), 'only the host can pick the track (the guest\'s buttons are disabled)');
-    await H.page.click('#lobby-trk button[data-t="desert"]');
-    await J.page.waitForFunction(() => document.querySelector('#lobby-trk button[data-t="desert"].on'), null, { timeout: 8000 });
-    ok(true, 'the host picks the desert and the guest sees it');
+    await H.page.click('#lobby-trk button[data-t="aqua"]');
+    await J.page.waitForFunction(() => document.querySelector('#lobby-trk button[data-t="aqua"].on'), null, { timeout: 8000 });
+    ok(true, 'the host picks the aqua and the guest sees it');
     await H.page.click('#btn-lobby-start');
     await J.page.waitForFunction(() => window.__game.world?.online && window.__game.state === 'racing', null, { timeout: 20000 });
-    ok(await J.page.evaluate(() => window.__game.track.id === 'desert'), 'the guest races on the track the host picked');
+    ok(await J.page.evaluate(() => window.__game.track.id === 'aqua'), 'the guest races on the track the host picked');
     ok(await J.page.evaluate(() => window.__game.world.cars.length === 4 && window.__game.world.cars.filter((c) => c.kind === 'bot').length === 2), '2 humans + 2 bots complete the field to 4');
     await J.page.waitForFunction(() => window.__game.world.cars.filter((c) => c.kind === 'bot').every((c) => c.s > 60), null, { timeout: 40000 });
     ok(true, 'the guest sees the host’s bots driving');

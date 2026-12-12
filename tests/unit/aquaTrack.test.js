@@ -83,6 +83,16 @@ describe('driving the branches', () => {
   });
 });
 
+describe('time saved by each branch (a clean driver, with its pads)', () => {
+  const saves = (b) => { const run = (take) => { const d = take ? b.entryCenter : 0, c = createCar({ s: b.sa - 60, d }); c.speed = C.CRUISE_SPEED; c.state = 'driving'; c.lastCheckpointS = 0; let tt = 0;
+    for (let i = 0; i < 3000 && c.s < b.sb + 80; i++) { driveSimple(c, aqua, c.route ? 0 : d); stepCar(c, DT, aqua); if (c.wallHit) c.wallHit = false; tt += DT; } return tt; }; return run(false) - run(true); };
+  it('every branch is >= 2.5 s faster, and the secret temple is the fastest of all', () => {
+    const s = Object.fromEntries(aqua.branches.map((b) => [b.id, saves(b)]));
+    for (const id in s) expect(s[id], id).toBeGreaterThan(2.5);
+    expect(s.temple).toBeGreaterThan(s.cave + 0.8); expect(s.temple).toBeGreaterThan(s.ship + 0.8);
+  });
+});
+
 describe('once on a branch the car stays inside it (no way out through the walls)', () => {
   for (const b of aqua.branches) for (const dir of [-1, 1, 0]) {
     it(`${b.id}: full steer ${dir || 'wobble'} for the whole branch never leaves the deck before its end`, () => {

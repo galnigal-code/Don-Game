@@ -45,7 +45,7 @@ export const BRANCHES = [
       return pts;
     } },
   { id: 'temple', kind: 'secret', hw: 5, sa: 1525, sb: 1860, end: 'merge', entry: [7.6, 10.6], exact: true,
-    boxes: [{ u: 0.5, d: -2.2 }, { u: 0.5, d: 2.2 }], pads: [{ u: 0.3, d: 0 }],
+    boxes: [{ u: 0.5, d: -2.2 }, { u: 0.5, d: 2.2 }], pads: [{ u: 0.3, d: 0 }, { u: 0.74, d: 0 }],
     path: (m) => {
       const pts = cornerCut(m, 1525, 1860, 9, 75);
       heights(pts, (u) => 11 * ramp(u, 0.06, 0.5) - 11 * ramp(u, 0.56, 0.98));
