@@ -83,6 +83,22 @@ describe('driving the branches', () => {
   });
 });
 
+describe('once on a branch the car stays inside it (no way out through the walls)', () => {
+  for (const b of aqua.branches) for (const dir of [-1, 1, 0]) {
+    it(`${b.id}: full steer ${dir || 'wobble'} for the whole branch never leaves the deck before its end`, () => {
+      const car = createCar({ s: b.sa - 3, d: b.entryCenter }); car.speed = C.CRUISE_SPEED; car.state = 'driving'; car.lastCheckpointS = 0;
+      let entered = false, maxD = 0;
+      for (let i = 0; i < 60 * 25 && car.s < b.sb + 40; i++) {
+        car.input.steer = dir || Math.sin(i / 20); stepCar(car, DT, aqua); if (car.wallHit) car.wallHit = false;
+        if (car.route === b.index) { entered = true; maxD = Math.max(maxD, Math.abs(car.d)); expect(car.s).toBeLessThan(b.sb + 1); }
+        else if (entered) { expect(car.s, 'left the branch early').toBeGreaterThanOrEqual(b.sb - 3); break; }
+        expect(car.state).toBe('driving');
+      }
+      expect(entered).toBe(true); expect(maxD).toBeLessThanOrEqual(b.hw);
+    });
+  }
+});
+
 describe('races on the aquarium', () => {
   for (const seed of [1, 2, 3, 4]) {
     it(`seed ${seed}: 3 bots and a proxy player: everybody finishes both laps, nobody falls or respawns`, () => {

@@ -25,7 +25,7 @@ function roadTex() {
 }
 
 export function buildAquaRoad(track) {
-  const group = new THREE.Group();
+  const group = new THREE.Group(), mouth = {};        // mouth[route] = walls that show only while the player is on that branch
   const road = new THREE.MeshLambertMaterial({ map: roadTex(), emissive: 0x0a1a22, side: THREE.DoubleSide });
   const rail = new THREE.MeshBasicMaterial({ color: GLASS });
   const hw = track.samples[0].halfWidth, A = hw + track.runoff + 0.6;
@@ -71,11 +71,12 @@ export function buildAquaRoad(track) {
     const parts = gp ? [[0, idxAt(gp.s0) + 1], [idxAt(gp.s1), b.n]] : [[0, b.n]];
     for (const [from, to] of parts) {
       const m = strip(b.samples, -b.hw, b.hw, deck, { y: 0.04, from, to, vScale: b.kind === 'ship' ? 0.12 : 0.1, tile: b.kind === 'ship' ? 2 : 1 }); if (m) group.add(m);
-      const ov = branchOverlap(track, b);            // no rails or glass walls where the branch still lies on the main road (a car on the road would drive through them)
+      const ov = branchOverlap(track, b);            // where the branch still lies on the main road its walls exist only while the player is on that branch
       for (let a = from; a < to;) {
-        if (ov[a]) { a++; continue; } let z = a; while (z < to && !ov[z]) z++;
-        for (const sd of [-1, 1]) { const e = strip(b.samples, sd * b.hw - 0.2, sd * b.hw + 0.2, edge, { y: 0.9, from: a, to: z }); if (e) group.add(e);
-          const w = wall(b.samples, sd * (b.hw + 0.1), 0.9, glassWall, { from: a, to: z }); if (w) group.add(w); }
+        const o = ov[a]; let z = a; while (z < to && ov[z] === o) z++;
+        const host = o ? (mouth[b.index] ||= new THREE.Group()) : group;
+        for (const sd of [-1, 1]) { const e = strip(b.samples, sd * b.hw - 0.2, sd * b.hw + 0.2, edge, { y: 0.9, from: a, to: z }); if (e) host.add(e);
+          const w = wall(b.samples, sd * (b.hw + 0.1), 0.9, glassWall, { from: a, to: z }); if (w) host.add(w); }
         a = z;
       }
     }
@@ -90,6 +91,8 @@ export function buildAquaRoad(track) {
   const banner = new THREE.Mesh(new THREE.BoxGeometry(A * 2, 1.2, 0.4), new THREE.MeshBasicMaterial({ color: 0xffe36b })); banner.position.y = 8.5; holder.add(banner);
   group.add(holder);
 
+  for (const k in mouth) { mouth[k].visible = false; group.add(mouth[k]); }
+  group.userData.mouth = mouth;
   group.userData.applySurfaces = () => {};
   return group;
 }
@@ -120,6 +123,12 @@ export function buildAquaEnvironment(track, scene) {
         stepGlow(glowLevels, decor.caveLights, inCave, d); decor.setGlow(glowLevels);
       }
       if (decor.whale) animateWhale(decor.whale, whaleFx, t, d);
+    },
+    /** The walls of a branch's mouth (where it still lies on the main road) are drawn only while the player is on that branch: no way out, no walls in the way of the road. */
+    setPlayerRoute(route) {
+      const r = route || 0; if (r === this._route) return; this._route = r;
+      for (const [k, m] of Object.entries(decor.mouth)) m.visible = +k === r;
+      const road = this.roadGroup; if (road) for (const [k, m] of Object.entries(road.userData.mouth || {})) m.visible = +k === r;
     },
     whaleBounce() { whaleFx.bounce = 1; whaleFx.spout = 1; }, life, setDetail(f) { life.group.visible = f > 0.3; }, applySurfaces() {}, stats: life.stats,
   };

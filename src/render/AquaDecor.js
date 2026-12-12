@@ -56,19 +56,25 @@ export function buildAquaDecor(track) {
   }
 
   // ---- the coral cave: purple rock walls and roof, stalactites, glowing crystals and lamps whose light pools lie on the road
-  const cave = track.branches.find((b) => b.kind === 'cave'), pools = [], lights = [];
+  const cave = track.branches.find((b) => b.kind === 'cave'), pools = [], lights = []; let mouthBag = null;
   if (cave) {
     const S2 = cave.samples, pos = [], idx = []; let rows = 0, ov = branchOverlap(track, cave), iA = 0, iB = cave.n - 1;
     while (ov[iA]) iA++; while (ov[iB]) iB--; iA += 2; iB -= 2;
     const A = cave.hw + 2.4, H = 8.5, ROCK = 0x74629a;
-    for (let i = iA; i < iB; i += 2) {
-      const p = S2[i], P = (lat, y) => [p.px + p.rx * lat, p.py + y, p.pz + p.rz * lat], w = 1 + 0.12 * Math.sin(i * 0.7);      // a wobbling wall: not a perfect tube
-      pos.push(...P(-A * w, -1), ...P(-A * w, H * 0.7), ...P(-A * 0.55, H), ...P(A * 0.55, H), ...P(A * w, H * 0.7), ...P(A * w, -1));
-      if (rows) { const b0 = rows * 6; for (let j = 0; j < 5; j++) idx.push(b0 - 6 + j, b0 - 6 + j + 1, b0 + j, b0 - 6 + j + 1, b0 + j + 1, b0 + j); }
-      rows++;
-    }
-    const wallG = new THREE.BufferGeometry(); wallG.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); wallG.setIndex(idx); wallG.computeVertexNormals(); lit.add(wallG, ROCK);
-    const inv = wallG.clone(); { const a2 = inv.index.array; for (let i = 0; i < a2.length; i += 3) { const t0 = a2[i]; a2[i] = a2[i + 2]; a2[i + 2] = t0; } inv.computeVertexNormals(); } lit.add(inv, ROCK);
+    const shell = (i0, i1, bag) => {
+      const pos = [], idx = []; let rows = 0;
+      for (let i = i0; i < i1; i += 2) {
+        const p = S2[i], P = (lat, y) => [p.px + p.rx * lat, p.py + y, p.pz + p.rz * lat], w = 1 + 0.12 * Math.sin(i * 0.7);      // a wobbling wall: not a perfect tube
+        pos.push(...P(-A * w, -1), ...P(-A * w, H * 0.7), ...P(-A * 0.55, H), ...P(A * 0.55, H), ...P(A * w, H * 0.7), ...P(A * w, -1));
+        if (rows) { const b0 = rows * 6; for (let j = 0; j < 5; j++) idx.push(b0 - 6 + j, b0 - 6 + j + 1, b0 + j, b0 - 6 + j + 1, b0 + j + 1, b0 + j); }
+        rows++;
+      }
+      if (rows < 2) return;
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); bag.add(g, ROCK);
+      const inv = g.clone(); const a2 = inv.index.array; for (let i = 0; i < a2.length; i += 3) { const t0 = a2[i]; a2[i] = a2[i + 2]; a2[i + 2] = t0; } inv.computeVertexNormals(); bag.add(inv, ROCK);
+    };
+    shell(iA, iB, lit);
+    mouthBag = new Bag(); shell(6, iA + 1, mouthBag); shell(iB - 1, cave.n - 6, mouthBag);       // the cave's mouths: rock walls that exist only while the player is inside the cave
     const crystal = new THREE.OctahedronGeometry(0.5, 0), tipC = [0x4ff0ff, 0xff5fb0, 0x9cff6b, 0xb58cff];
     for (const i of [iA, iB]) { const p = S2[i]; for (const sd of [-1, 1]) lit.add(rock, 0x5a4a80, place(p.px + p.rx * sd * (cave.hw + 2.2), p.py + 3, p.pz + p.rz * sd * (cave.hw + 2.2), rnd() * 6, 2.4, 5.5, 2.4)); }
     for (let i = iA + 6; i < iB - 6; i += 5) {
@@ -171,6 +177,8 @@ export function buildAquaDecor(track) {
     for (const q of pools) pb.add(disc, q.c, place(q.x, q.y, q.z));
     void g; poolMesh = pb.mesh(poolMat); if (poolMesh) { poolMesh.renderOrder = 2; group.add(poolMesh); }
   }
+  const mouth = {};
+  if (mouthBag) { const m = mouthBag.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); if (m) { m.visible = false; group.add(m); mouth[cave.index] = m; } }
   const litMesh = lit.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); if (litMesh) group.add(litMesh);
   const glowMesh = glow.mesh(new THREE.MeshBasicMaterial({ vertexColors: true })); if (glowMesh) group.add(glowMesh);
   // the cave lights: each glows (crystals, lamp and its light pool on the road) while a car is near; dim otherwise
@@ -186,5 +194,5 @@ export function buildAquaDecor(track) {
     if (ga) ga.needsUpdate = true; if (pa) pa.needsUpdate = true;
   };
   setGlow(lights.map(() => 0));
-  return { group, whale, glow: glowMesh, caveLights, caveRoute: cave ? cave.index : 0, setGlow };
+  return { group, mouth, whale, glow: glowMesh, caveLights, caveRoute: cave ? cave.index : 0, setGlow };
 }

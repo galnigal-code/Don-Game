@@ -154,7 +154,7 @@ export class Game {
     this.trackMesh = buildTrackMesh(this.track);
     this.trackMesh.traverse((o) => { if (o.isMesh) o.receiveShadow = true; });
     this.scene.add(this.trackMesh);
-    this.env = buildEnvironment(this.track, this.scene);
+    this.env = buildEnvironment(this.track, this.scene); this.env.roadGroup = this.trackMesh;
     this.env.group.children[0].receiveShadow = true;
     this.gfx.setTheme(this.track.style);
     if (this.entityViews) this.entityViews.track = this.track;
@@ -841,7 +841,7 @@ export class Game {
     this.minimap.setVisible(this.state !== 'spectate');     // the standings take that corner while watching
     this.minimap.update(dt, w.cars, player.id, this.state === 'spectate' ? this.specId : null);
     this.updateRoller(dt, target, player);
-    this.env.update(this.camera, performance.now() / 1000, this.world.cars);
+    this.env.update(this.camera, performance.now() / 1000, this.world.cars); this.env.setPlayerRoute?.(this.world.player.route);
     const t1 = performance.now();
     this.renderer.render(this.scene, this.camera);
     const t2 = performance.now();
